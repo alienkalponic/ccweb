@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -12,6 +12,6 @@ namespace ProjectWeb.Domain.DTO.AchievementDetails
         public string? Title { get; set; }
         public string? Report { get; set; }
         public string? SubTitle { get; set; }
-        //public bool? IsActive { get; set; }
+        public bool? IsActive { get; set; } = true;
     }
 }

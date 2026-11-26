@@ -80,7 +80,7 @@
                         @Html.AntiForgeryToken()
                         <input type="hidden" id="hdn_achievementdetailsId" name="@Model.AchievementDetailsUpdateDto?.AchievementDetailsId" />
                         <div class="row g-3">
-                            <div class="col-md-4 mb-3">
+                            <div class="col-md-3 mb-3">
                                 <label class="form-label fw-semibold mb-2">Achievement Name</label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light border-end-0" style="border-radius: var(--admin-radius-sm) 0 0 var(--admin-radius-sm);"><i class="fa fa-sort"></i></span>
@@ -108,15 +108,22 @@
                                 </div>
                             </div>
 
-                            <div class="col-md-4 mb-3">
+                            <div class="col-md-3 mb-3">
                                 <label class="form-label fw-semibold mb-2">Title <span class="text-danger">*</span></label>
                                 <input type="text" class="form-control" id="txtTitle" name="@Model.AchievementDetailsCreateDto?.Title" placeholder="Enter impressive title..." required style="border-radius: var(--admin-radius-sm);">
                                 <div class="invalid-feedback">Please provide a title.</div>
                             </div>
-                            <div class="col-md-4 mb-3">
+                            <div class="col-md-3 mb-3">
                                 <label class="form-label fw-semibold mb-2">Sub Title <span class="text-danger">*</span></label>
                                 <input type="text" class="form-control" id="txtSubTitle" name="@Model.AchievementDetailsCreateDto?.SubTitle" placeholder="Enter impressive title..." required style="border-radius: var(--admin-radius-sm);">
                                 <div class="invalid-feedback">Please provide a sub title.</div>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label fw-semibold mb-2">Status</label>
+                                <select class="form-select" id="ddlAchievementStatus" name="IsActive" style="border-radius: var(--admin-radius-sm);">
+                                    <option value="true">Active</option>
+                                    <option value="false">Inactive</option>
+                                </select>
                             </div>
 
                             <div class="col-md-12 mb-3">

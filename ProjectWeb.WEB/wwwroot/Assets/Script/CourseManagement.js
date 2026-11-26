@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Course Management Module JavaScript
  * Climbers Circle Admin Panel
  */
@@ -1221,7 +1221,7 @@ $(document).ready(function () {
             loadEnrollments(currentPage);
         });
 
-        $("#enroll_FilterCourse, #enroll_FilterYear, #enroll_FilterStatus, #enroll_FilterPaymentStatus, #enroll_FilterFormSubmitted").on("change", function () {
+        $("#enroll_FilterCourse, #enroll_FilterYear, #enroll_FilterStatus, #enroll_FilterPaymentStatus, #enroll_FilterGender, #enroll_FilterFoodHabit, #enroll_FilterFormSubmitted").on("change", function () {
             currentPage = 1;
             loadEnrollments(currentPage);
         });
@@ -1244,6 +1244,8 @@ $(document).ready(function () {
             $("#enroll_FilterYear").val("");
             $("#enroll_FilterStatus").val("");
             $("#enroll_FilterPaymentStatus").val("");
+            $("#enroll_FilterGender").val("");
+            $("#enroll_FilterFoodHabit").val("");
             $("#enroll_Search").val("");
             $("#enroll_DateFrom").val("");
             $("#enroll_DateTo").val("");
@@ -1340,6 +1342,73 @@ $(document).ready(function () {
                 if (filteredList.length === 0 && list.length > 0) {
                     filteredList = list;
                 }
+            }
+
+            const filterYear = ($("#enroll_FilterYear").val() || "").toString().trim();
+            const filterStatus = ($("#enroll_FilterStatus").val() || "").toString().trim().toUpperCase();
+            const filterPaymentStatus = ($("#enroll_FilterPaymentStatus").val() || "").toString().trim().toUpperCase();
+            const filterGender = ($("#enroll_FilterGender").val() || "").toString().trim().toUpperCase();
+            const filterFoodHabit = ($("#enroll_FilterFoodHabit").val() || "").toString().trim().toUpperCase();
+
+            if (filterYear) {
+                filteredList = filteredList.filter(item => {
+                    const itemYear = (item.CourseYear || item.Year || item.BatchYear || "").toString().trim();
+                    return itemYear === filterYear;
+                });
+            }
+
+            if (filterStatus) {
+                filteredList = filteredList.filter(item => {
+                    const itemStatus = (item.EnrollmentStatus || item.Status || "REGISTERED").toString().trim().toUpperCase();
+                    return itemStatus === filterStatus;
+                });
+            }
+
+            if (filterPaymentStatus) {
+                filteredList = filteredList.filter(item => {
+                    const isCancelled = (item.EnrollmentStatus === "CANCELLED" || item.Status === "CANCELLED");
+                    const totalCourseFee = item.TotalCourseFee ?? item.CourseFee ?? item.TotalFee ?? item.Course?.TotalCourseFee ?? item.CourseBatch?.Fee ?? 0;
+                    let totalPaid = item.TotalPaid ?? item.PaidAmount ?? item.Paid ?? 0;
+                    if ((totalPaid === 0 || totalPaid === undefined || totalPaid === null) && Array.isArray(item.Payments) && item.Payments.length > 0) {
+                        totalPaid = item.Payments.reduce((sum, p) => sum + (p.Amount || 0), 0);
+                    }
+                    const totalDue = isCancelled ? 0 : (item.TotalDue !== undefined && item.TotalDue !== null ? item.TotalDue : Math.max(0, totalCourseFee - totalPaid));
+                    let computedPaymentStatus = (item.PaymentStatus || item.paymentStatus || "").toString().toUpperCase();
+                    if (isCancelled) {
+                        computedPaymentStatus = "CANCELLED";
+                    } else if (!computedPaymentStatus || computedPaymentStatus === "PENDING") {
+                        if (totalCourseFee > 0 && totalDue <= 0 && totalPaid >= totalCourseFee) {
+                            computedPaymentStatus = "COMPLETED";
+                        } else if (totalPaid > 0 && totalDue > 0) {
+                            computedPaymentStatus = "PARTIAL";
+                        } else {
+                            computedPaymentStatus = "PENDING";
+                        }
+                    } else if (totalCourseFee > 0 && totalDue <= 0 && totalPaid >= totalCourseFee) {
+                        computedPaymentStatus = "COMPLETED";
+                    }
+                    return computedPaymentStatus === filterPaymentStatus;
+                });
+            }
+
+            if (filterGender) {
+                filteredList = filteredList.filter(item => {
+                    const rawG = (item.Gender || item.gender || item.Person?.Gender || item.person?.Gender || "").toString().trim().toUpperCase();
+                    const normG = (rawG === "M" || rawG === "MALE") ? "MALE"
+                                : (rawG === "F" || rawG === "FEMALE") ? "FEMALE"
+                                : rawG;
+                    return normG === filterGender;
+                });
+            }
+
+            if (filterFoodHabit) {
+                filteredList = filteredList.filter(item => {
+                    const rawF = (item.FoodHabit || item.foodHabit || item.Person?.FoodHabit || item.person?.FoodHabit || "").toString().trim().toUpperCase().replace(/[\s_]+/g, "-");
+                    const normF = (rawF === "NON-VEG" || rawF === "NONVEG") ? "NON-VEG"
+                                : (rawF === "VEG" || rawF === "VEGETARIAN") ? "VEG"
+                                : rawF;
+                    return normF === filterFoodHabit;
+                });
             }
 
             if (filteredList.length === 0) {
@@ -3376,10 +3445,16 @@ $(document).ready(function () {
             loadReportsData();
         });
 
+        $("#report_FilterGender, #report_FilterFoodHabit").off("change").on("change", function () {
+            loadReportsData();
+        });
+
         $("#btnResetReports").off("click").on("click", function (e) {
             e.preventDefault();
             $("#report_FilterCourse").val("").trigger("change");
             $("#report_FilterYear").val(new Date().getFullYear());
+            $("#report_FilterGender").val("");
+            $("#report_FilterFoodHabit").val("");
             $("#report_DateFrom").val("");
             $("#report_DateTo").val("");
             $("#rep_ReceiverFilter").val("");
@@ -3481,9 +3556,30 @@ $(document).ready(function () {
             return due;
         }
 
-        function renderSegmentTable(segments, enrollList) {
+        function getNormalizedReportGender(item) {
+            const rawG = (item.Gender || item.gender || item.Person?.Gender || item.person?.Gender || "").toString().trim().toUpperCase();
+            if (rawG === "M" || rawG === "MALE") return "MALE";
+            if (rawG === "F" || rawG === "FEMALE") return "FEMALE";
+            return rawG;
+        }
+
+        function getNormalizedReportFoodHabit(item) {
+            const rawF = (item.FoodHabit || item.foodHabit || item.Person?.FoodHabit || item.person?.FoodHabit || "").toString().trim().toUpperCase().replace(/[\s_]+/g, "-");
+            if (rawF === "NON-VEG" || rawF === "NONVEG") return "NON-VEG";
+            if (rawF === "VEG" || rawF === "VEGETARIAN") return "VEG";
+            return rawF;
+        }
+
+        function matchesReportDemographicFilter(item, filterGender, filterFoodHabit) {
+            if (filterGender && getNormalizedReportGender(item) !== filterGender) return false;
+            if (filterFoodHabit && getNormalizedReportFoodHabit(item) !== filterFoodHabit) return false;
+            return true;
+        }
+
+        function renderSegmentTable(segments, enrollList, hasEnrollData) {
             const regularSegs = (segments || []).filter(s => !isOfficialSegment(s.CourseName || s.courseName || s.Name || s.name || ''));
             const activeParticipants = (enrollList || []).filter(isParticipantActive);
+            const useEnrollCounts = hasEnrollData || (Array.isArray(enrollList) && enrollList.length > 0);
 
             let segHtml = '';
             if (regularSegs.length === 0) {
@@ -3494,7 +3590,7 @@ $(document).ready(function () {
                     const cId = seg.CourseId || seg.courseId || 0;
 
                     let pCount = seg.ParticipantCount ?? seg.participantCount ?? seg.TotalParticipants ?? seg.totalParticipants ?? 0;
-                    if (enrollList && enrollList.length > 0) {
+                    if (useEnrollCounts) {
                         const segActiveList = activeParticipants.filter(e => isParticipantMatchSegment(e, cId, cName));
                         pCount = segActiveList.length;
                     }
@@ -3530,20 +3626,31 @@ $(document).ready(function () {
             if (year) offQuery += `&year=${year}`;
             if (courseId) offQuery += `&courseId=${courseId}`;
 
+            const filterGender = ($("#report_FilterGender").val() || "").toString().trim().toUpperCase();
+            const filterFoodHabit = ($("#report_FilterFoodHabit").val() || "").toString().trim().toUpperCase();
+
             $.ajax({
                 url: _BaseURL + "/CourseManagement/GetAllCourseOfficial" + offQuery,
                 type: "GET",
                 dataType: "json",
                 success: function (res) {
-                    reportAllOfficials = extractList(res) || [];
-                    renderOfficialsTable(res, "#rep_OfficialsTable tbody", "#rep_OfficialsSection");
+                    let list = extractList(res) || [];
+                    list = list.filter(item => {
+                        const cId = parseInt(item.CourseId || item.Course?.CourseId || item.CourseBatch?.CourseId || 0);
+                        const cName = (item.CourseName || item.courseName || item.Name || item.name || item.Course?.CourseName || '').toString().toUpperCase();
+                        const isOff = cId === 5 || cName.includes("OFFICIAL") || cName.includes("OFFICAL");
+                        return isOff && matchesReportDemographicFilter(item, filterGender, filterFoodHabit);
+                    });
+                    reportAllOfficials = list;
+                    renderOfficialsTable(list, "#rep_OfficialsTable tbody", "#rep_OfficialsSection");
                 },
                 error: function () { $("#rep_OfficialsSection").hide(); }
             });
         }
 
-        function renderYearTable(years, enrollList) {
+        function renderYearTable(years, enrollList, hasEnrollData) {
             const activeParticipants = (enrollList || []).filter(isParticipantActive);
+            const useEnrollCounts = hasEnrollData || (Array.isArray(enrollList) && enrollList.length > 0);
             let yrHtml = "";
             if (!years || years.length === 0) {
                 yrHtml = '<tr><td colspan="7" class="text-center py-4 text-muted">No year-wise records found.</td></tr>';
@@ -3554,7 +3661,7 @@ $(document).ready(function () {
                     const cId = yr.CourseId || yr.courseId || 0;
 
                     let pCount = yr.ParticipantCount ?? yr.participantCount ?? yr.TotalParticipants ?? yr.totalParticipants ?? 0;
-                    if (enrollList && enrollList.length > 0) {
+                    if (useEnrollCounts) {
                         const yrActiveList = activeParticipants.filter(e => {
                             const eYear = e.CourseYear || e.Year || e.BatchYear || 0;
                             const matchYear = !cYear || cYear === '-' || parseInt(eYear) === parseInt(cYear) || !eYear;
@@ -3600,6 +3707,8 @@ $(document).ready(function () {
             }
             const dateFrom = $("#report_DateFrom").val();
             const dateTo = $("#report_DateTo").val();
+            const filterGender = ($("#report_FilterGender").val() || "").toString().trim().toUpperCase();
+            const filterFoodHabit = ($("#report_FilterFoodHabit").val() || "").toString().trim().toUpperCase();
 
             let queryParams = [];
             if (courseId) queryParams.push(`courseId=${courseId}`);
@@ -3618,8 +3727,21 @@ $(document).ready(function () {
                 type: "GET",
                 dataType: "json",
                 success: function (enrollRes) {
-                    const reportEnrollList = extractList(enrollRes);
-                    currentReportEnrollList = reportEnrollList || [];
+                    const rawEnrollList = extractList(enrollRes) || [];
+                    const hasRawEnrollments = rawEnrollList.length > 0 || !!filterGender || !!filterFoodHabit;
+
+                    const reportEnrollList = rawEnrollList.filter(item => {
+                        if (courseId && parseInt(item.CourseId || item.Course?.CourseId || item.CourseBatch?.CourseId || 0) !== parseInt(courseId)) return false;
+                        if (year) {
+                            const itemYear = parseInt(item.CourseYear || item.Year || item.BatchYear || 0);
+                            if (itemYear > 0 && itemYear !== parseInt(year)) return false;
+                        }
+                        if (dateFrom && item.RegistrationDate && item.RegistrationDate.substring(0, 10) < dateFrom) return false;
+                        if (dateTo && item.RegistrationDate && item.RegistrationDate.substring(0, 10) > dateTo) return false;
+                        return matchesReportDemographicFilter(item, filterGender, filterFoodHabit);
+                    });
+
+                    currentReportEnrollList = reportEnrollList;
 
                     // 1. Overall Financial Report & Summary
                     $.ajax({
@@ -3637,8 +3759,9 @@ $(document).ready(function () {
                             let regRegistered = s.RegisteredCount ?? s.registeredCount ?? s.Registered ?? s.registered ?? 0;
                             let regCompleted = s.CompletedCount ?? s.completedCount ?? s.Completed ?? s.completed ?? 0;
                             let regWaiting = s.WaitingCount ?? s.waitingCount ?? s.Waiting ?? s.waiting ?? 0;
+                            let countMale = 0, countFemale = 0, countVeg = 0, countNonVeg = 0;
 
-                            if (reportEnrollList && reportEnrollList.length > 0) {
+                            if (hasRawEnrollments) {
                                 let countConf = 0, countCanc = 0, countReg = 0, countComp = 0, countWait = 0;
                                 reportEnrollList.forEach(eItem => {
                                     const st = (eItem.EnrollmentStatus || eItem.Status || eItem.enrollmentStatus || eItem.status || 'REGISTERED').toString().toUpperCase().trim();
@@ -3647,6 +3770,14 @@ $(document).ready(function () {
                                     else if (st === "COMPLETED") countComp++;
                                     else if (st === "WAITING") countWait++;
                                     else countReg++;
+
+                                    const g = getNormalizedReportGender(eItem);
+                                    if (g === "MALE") countMale++;
+                                    else if (g === "FEMALE") countFemale++;
+
+                                    const f = getNormalizedReportFoodHabit(eItem);
+                                    if (f === "VEG") countVeg++;
+                                    else if (f === "NON-VEG") countNonVeg++;
                                 });
 
                                 regTotal = reportEnrollList.length;
@@ -3673,6 +3804,10 @@ $(document).ready(function () {
                             $("#rep_RegRegistered").text(regRegistered);
                             $("#rep_RegCompleted").text(regCompleted);
                             $("#rep_RegWaiting").text(regWaiting);
+                            $("#rep_RegMale").text(countMale);
+                            $("#rep_RegFemale").text(countFemale);
+                            $("#rep_RegVeg").text(countVeg);
+                            $("#rep_RegNonVeg").text(countNonVeg);
 
                             $("#rep_FinCollection").text(formatMoney(finCollection));
                             $("#rep_FinRefund").text(formatMoney(finRefund));
@@ -3683,7 +3818,7 @@ $(document).ready(function () {
                             // Segment-Wise Table
                             const segments = extractList(r.SegmentSummaries || r.segmentSummaries || r.segments);
                             if (segments.length > 0) {
-                                renderSegmentTable(segments, reportEnrollList);
+                                renderSegmentTable(segments, reportEnrollList, hasRawEnrollments);
                             } else {
                                 let segQuery = "";
                                 let segParams = [];
@@ -3698,10 +3833,10 @@ $(document).ready(function () {
                                     dataType: "json",
                                     success: function (segRes) {
                                         const segList = extractList(segRes);
-                                        renderSegmentTable(segList, reportEnrollList);
+                                        renderSegmentTable(segList, reportEnrollList, hasRawEnrollments);
                                     },
                                     error: function () {
-                                        renderSegmentTable([], reportEnrollList);
+                                        renderSegmentTable([], reportEnrollList, hasRawEnrollments);
                                     }
                                 });
                             }
@@ -3717,17 +3852,17 @@ $(document).ready(function () {
                         success: function (res) {
                             const years = extractList(res);
                             if (years.length > 0) {
-                                renderYearTable(years, reportEnrollList);
+                                renderYearTable(years, reportEnrollList, hasRawEnrollments);
                             } else {
                                 $.ajax({
                                     url: _BaseURL + "/CourseManagement/GetYearWiseCourseSummary",
                                     type: "GET",
                                     dataType: "json",
                                     success: function (yRes) {
-                                        renderYearTable(extractList(yRes), reportEnrollList);
+                                        renderYearTable(extractList(yRes), reportEnrollList, hasRawEnrollments);
                                     },
                                     error: function () {
-                                        renderYearTable([], reportEnrollList);
+                                        renderYearTable([], reportEnrollList, hasRawEnrollments);
                                     }
                                 });
                             }
@@ -3736,8 +3871,8 @@ $(document).ready(function () {
                 },
                 error: function () {
                     hideLoader();
-                    renderSegmentTable([], []);
-                    renderYearTable([], []);
+                    renderSegmentTable([], [], false);
+                    renderYearTable([], [], false);
                 }
             });
 

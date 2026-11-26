@@ -231,21 +231,37 @@
             <!-- Modern Filter Section Card -->
             <div class="about-page-header-card animate-fade-in mb-4" style="padding: 1rem 1.25rem;">
                 <div class="row g-3">
-                    <div class="col-lg-3 col-md-6 col-sm-12">
+                    <div class="col-lg-2 col-md-4 col-sm-12">
                         <label class="form-label small text-muted font-weight-bold">Filter Course</label>
                         <select id="report_FilterCourse" class="form-control select2">
                             <option value="">All Courses</option>
                         </select>
                     </div>
-                    <div class="col-lg-2 col-md-6 col-sm-12">
+                    <div class="col-lg-1 col-md-4 col-sm-6">
                         <label class="form-label small text-muted font-weight-bold">Year</label>
                         <input type="number" id="report_FilterYear" class="form-control" value="@DateTime.Now.Year" placeholder="e.g. @DateTime.Now.Year" />
                     </div>
-                    <div class="col-lg-3 col-md-6 col-sm-12">
+                    <div class="col-lg-2 col-md-4 col-sm-6">
+                        <label class="form-label small text-muted font-weight-bold">Gender</label>
+                        <select id="report_FilterGender" class="form-control form-select">
+                            <option value="">All Gender</option>
+                            <option value="MALE">Male</option>
+                            <option value="FEMALE">Female</option>
+                        </select>
+                    </div>
+                    <div class="col-lg-2 col-md-4 col-sm-6">
+                        <label class="form-label small text-muted font-weight-bold">Veg / Non-Veg</label>
+                        <select id="report_FilterFoodHabit" class="form-control form-select">
+                            <option value="">All (Veg / Non-Veg)</option>
+                            <option value="VEG">Veg</option>
+                            <option value="NON-VEG">Non-Veg</option>
+                        </select>
+                    </div>
+                    <div class="col-lg-2 col-md-4 col-sm-6">
                         <label class="form-label small text-muted font-weight-bold">Date From</label>
                         <input type="text" id="report_DateFrom" class="form-control flatpickr-date" placeholder="YYYY-MM-DD" />
                     </div>
-                    <div class="col-lg-2 col-md-6 col-sm-12">
+                    <div class="col-lg-1 col-md-4 col-sm-6">
                         <label class="form-label small text-muted font-weight-bold">Date To</label>
                         <input type="text" id="report_DateTo" class="form-control flatpickr-date" placeholder="YYYY-MM-DD" />
                     </div>
@@ -292,6 +308,24 @@
                             <div class="col-4 pt-3">
                                 <div class="text-muted small">Waiting</div>
                                 <div class="h5 mb-0 text-warning" id="rep_RegWaiting">0</div>
+                            </div>
+                        </div>
+                        <div class="row text-center g-2 mt-3 pt-3 border-top">
+                            <div class="col-3 border-end">
+                                <div class="text-muted small"><i class="fa fa-male text-primary me-1"></i>Male</div>
+                                <div class="h5 mb-0 text-primary font-weight-bold" id="rep_RegMale">0</div>
+                            </div>
+                            <div class="col-3 border-end">
+                                <div class="text-muted small"><i class="fa fa-female text-danger me-1"></i>Female</div>
+                                <div class="h5 mb-0 text-danger font-weight-bold" id="rep_RegFemale">0</div>
+                            </div>
+                            <div class="col-3 border-end">
+                                <div class="text-muted small"><i class="fa fa-leaf text-success me-1"></i>Veg</div>
+                                <div class="h5 mb-0 text-success font-weight-bold" id="rep_RegVeg">0</div>
+                            </div>
+                            <div class="col-3">
+                                <div class="text-muted small"><i class="fa fa-cutlery text-warning me-1"></i>Non-Veg</div>
+                                <div class="h5 mb-0 text-warning font-weight-bold" id="rep_RegNonVeg">0</div>
                             </div>
                         </div>
                     </div>

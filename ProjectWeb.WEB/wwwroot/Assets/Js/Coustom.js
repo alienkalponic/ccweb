@@ -52,11 +52,16 @@ $(document).ready(function () {
     var swiper = new Swiper('.swiper-container', {
         grabCursor: true,
         centeredSlides: true,
-        freeMode: true,
+        freeMode: false,
+        slideToClickedSlide: false,
+        preventClicks: false,
+        preventClicksPropagation: false,
+        touchStartPreventDefault: false,
+        watchSlidesProgress: true,
         slidesPerView: 'auto',
         effect: 'coverflow',
         coverflowEffect: {
-            rotate: 50,
+            rotate: 35,
             stretch: 0,
             depth: 100,
             modifier: 1,
@@ -64,16 +69,76 @@ $(document).ready(function () {
         },
         pagination: {
             el: '.swiper-pagination',
+            clickable: true,
             dynamicBullets: true
         }
     });
 
-    swiper.on('click', function (swiper, event) {
-        if (!swiper.clickedSlide) return;
-        var $clickedSlide = $(swiper.clickedSlide);
-        var url = $clickedSlide.attr('data-href') || $clickedSlide.find('a.know-more-btn').attr('href');
+    function findSlideCardAtPoint(clientX, clientY) {
+        var slides = document.querySelectorAll('.swiper-container .slide-card');
+        var bestSlide = null;
+        var bestZ = -999999;
+        var activeIdx = (swiper && typeof swiper.activeIndex === 'number') ? swiper.activeIndex : 0;
+
+        for (var i = 0; i < slides.length; i++) {
+            var slide = slides[i];
+            var rect = slide.getBoundingClientRect();
+            if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+                var z = parseInt(slide.style.zIndex, 10);
+                if (isNaN(z)) {
+                    z = -Math.abs(i - activeIdx);
+                }
+                if (z > bestZ) {
+                    bestZ = z;
+                    bestSlide = slide;
+                }
+            }
+        }
+        return bestSlide;
+    }
+
+    function navigateFromSlideCard(slideEl) {
+        if (!slideEl) return;
+        var $slide = $(slideEl);
+        var url = $slide.attr('data-href') || $slide.find('a.know-more-btn').attr('href');
         if (url && url !== '#' && url !== 'javascript:void(0);') {
             window.location.href = url;
+        }
+    }
+
+    var pointerDownPos = null;
+    var lastNavTime = 0;
+
+    $(document).on('mousedown touchstart', '.swiper-container', function (e) {
+        var touch = (e.originalEvent && e.originalEvent.touches && e.originalEvent.touches[0]) || e;
+        pointerDownPos = { x: touch.clientX, y: touch.clientY };
+    });
+
+    $(document).on('mousemove', '.swiper-container', function (e) {
+        var hit = $(e.target).closest('.slide-card')[0] || findSlideCardAtPoint(e.clientX, e.clientY);
+        this.style.cursor = hit ? 'pointer' : '';
+    });
+
+    $(document).on('mouseup touchend', '.swiper-container', function (e) {
+        if (!pointerDownPos) return;
+        var touch = (e.originalEvent && e.originalEvent.changedTouches && e.originalEvent.changedTouches[0]) || e;
+        var dx = Math.abs(touch.clientX - pointerDownPos.x);
+        var dy = Math.abs(touch.clientY - pointerDownPos.y);
+        pointerDownPos = null;
+
+        // Ignore if user was dragging/swiping the slider
+        if (dx > 10 || dy > 10) return;
+
+        // Ignore clicks on pagination bullets
+        if ($(e.target).closest('.swiper-pagination').length > 0) return;
+
+        var targetSlide = $(e.target).closest('.slide-card')[0] || findSlideCardAtPoint(touch.clientX, touch.clientY);
+        if (targetSlide) {
+            var now = Date.now();
+            if (now - lastNavTime > 400) {
+                lastNavTime = now;
+                navigateFromSlideCard(targetSlide);
+            }
         }
     });
     // ========swip-card-design-end========

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Admin Panel Responsive Logic
  */
 function toggleSidebar() {
@@ -2979,12 +2979,15 @@ $(document).ready(function () {
             const subtitle = item ? (item.SubTitle || item.subtitle || "") : ($(this).data("subtitle") || "");
             const galleryItemsId = item ? (item.GalleryItemsId || item.galleryItemsId || "") : ($(this).data("galleryitemsid") || "");
             const report = item ? (item.Report || item.report || "") : ($(this).attr("data-report") || $(this).data("report") || "");
+            const isActiveRaw = item ? (item.IsActive !== undefined ? item.IsActive : item.isActive) : $(this).data("isactive");
+            const isInactive = (isActiveRaw === false || isActiveRaw === "false" || isActiveRaw === "False" || isActiveRaw === 0);
 
             resetAchievementDetailsModal();
 
             $("#hdn_achievementdetailsId").val(id);
             $("#txtTitle").val(title);
             $("#txtSubTitle").val(subtitle);
+            $("#ddlAchievementStatus").val(isInactive ? "false" : "true");
             if (galleryItemsId) {
                 $("#ddlSection").val(galleryItemsId);
             }
@@ -3243,6 +3246,8 @@ $(document).ready(function () {
             formData.append(prefix + "GalleryItemsId", ($("#ddlSection option:selected").val() || "").trim());
             formData.append(prefix + "Title", ($("#txtTitle").val() || "").trim());
             formData.append(prefix + "SubTitle", ($("#txtSubTitle").val() || "").trim());
+            const isActiveVal = ($("#ddlAchievementStatus").val() === "false") ? "false" : "true";
+            formData.append(prefix + "IsActive", isActiveVal);
 
             let reportContent = "";
             if (quillInstance && quillInstance.root) {
@@ -3444,6 +3449,7 @@ $(document).ready(function () {
                                     data-title="${escapeHtml(item.Title || '')}"
                                     data-subtitle="${escapeHtml(item.SubTitle || item.subtitle || '')}"
                                     data-galleryitemsid="${item.GalleryItemsId || ''}"
+                                    data-isactive="${item.IsActive !== false}"
                                     data-report="${escapeHtml(item.Report || item.report || '')}"
                                     title="Edit"><i class="fa fa-pencil"></i></button>
                             <button class="btn btn-danger btn-xs btnDeleteAchievementDetails"
@@ -3487,6 +3493,7 @@ $(document).ready(function () {
             $("#txtTitle").val("");
             $("#txtSubTitle").val("");
             $("#ddlSection").val("");
+            $("#ddlAchievementStatus").val("true");
             $("#hdnReport").val("");
             if (quillInstance) {
                 quillInstance.setContents([]);
