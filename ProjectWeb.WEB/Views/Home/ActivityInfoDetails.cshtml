@@ -185,12 +185,16 @@
 
                             <!-- Gender, DOB, Age, Blood Group -->
                             <div class="cc-col-3 cc-field-group">
-                                <label class="cc-field-label">Gender</label>
-                                <input type="text" id="fullRegGender" name="gender" class="cc-input-control" placeholder="Male / Female" />
+                                <label class="cc-field-label">Gender *</label>
+                                <select id="fullRegGender" name="gender" class="cc-input-control" required>
+                                    <option value="MALE">Male</option>
+                                    <option value="FEMALE">Female</option>
+                                    <option value="OTHER">Other</option>
+                                </select>
                             </div>
                             <div class="cc-col-3 cc-field-group">
                                 <label class="cc-field-label">Date of Birth</label>
-                                <input type="date" id="fullRegDob" name="dob" class="cc-input-control" />
+                                <input type="date" id="fullRegDob" name="dob" class="cc-input-control" onchange="autoCalcAgeFromDob(this.value)" />
                             </div>
                             <div class="cc-col-3 cc-field-group">
                                 <label class="cc-field-label">Age</label>
@@ -198,7 +202,17 @@
                             </div>
                             <div class="cc-col-3 cc-field-group">
                                 <label class="cc-field-label">Blood Group</label>
-                                <input type="text" id="fullRegBloodGroup" name="bloodGroup" class="cc-input-control" placeholder="e.g. O+, B+, A+" />
+                                <select id="fullRegBloodGroup" name="bloodGroup" class="cc-input-control">
+                                    <option value="">-- Select --</option>
+                                    <option value="A+">A+</option>
+                                    <option value="A-">A-</option>
+                                    <option value="B+">B+</option>
+                                    <option value="B-">B-</option>
+                                    <option value="O+">O+</option>
+                                    <option value="O-">O-</option>
+                                    <option value="AB+">AB+</option>
+                                    <option value="AB-">AB-</option>
+                                </select>
                             </div>
 
                             <!-- Profession & Email -->
@@ -242,10 +256,14 @@
                                 <input type="text" id="fullRegJourneyTime" name="journeyTime" class="cc-input-control" placeholder="Preferred travel schedule / train" />
                             </div>
 
-                            <!-- Physical Problem -->
-                            <div class="cc-col-12 cc-field-group">
+                            <!-- Physical Problem & Reference Person -->
+                            <div class="cc-col-6 cc-field-group">
                                 <label class="cc-field-label">Physical Problem (if any)</label>
                                 <input type="text" id="fullRegPhysicalProblem" name="physicalProblem" class="cc-input-control" placeholder="Mention in brief if you have, otherwise enter Not Applicable" />
+                            </div>
+                            <div class="cc-col-6 cc-field-group">
+                                <label class="cc-field-label">Reference Person (if any)</label>
+                                <input type="text" id="fullRegReferencePerson" name="referencePerson" class="cc-input-control" placeholder="Referred by Club Member / Official..." />
                             </div>
 
                             <!-- Previous Experience -->
@@ -732,7 +750,7 @@
             </div>
 
             <!-- Modal for Enlarged QR Code -->
-            <div id="qrModal" style="display:none; position:fixed; z-index:99999; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.85); align-items:center; justify-content:center;" onclick="this.style.display='none'">
+            <div id="qrModal" style="display:none; position:fixed; z-index:100001; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.85); align-items:center; justify-content:center;" onclick="this.style.display='none'">
                 <div style="background:#181818; border:2px solid #b08b45; border-radius:12px; padding:24px 28px; text-align:center; max-width:90%; position:relative; box-shadow:0 10px 40px rgba(0,0,0,0.8);" onclick="event.stopPropagation()">
                     <button type="button" onclick="document.getElementById('qrModal').style.display='none'" style="position:absolute; top:8px; right:12px; background:none; border:none; color:#b08b45; font-size:26px; cursor:pointer; line-height:1;">&times;</button>
                     <h4 style="color:#b08b45; margin:0 0 14px 0; font-size:18px; font-weight:700; text-transform:uppercase; letter-spacing:1px;"><i class="fa fa-qrcode"></i> Scan to Pay (UPI)</h4>
@@ -742,11 +760,134 @@
                 </div>
             </div>
 
+            <!-- Modal for Payment Details & Final Enrollment Submission -->
+            <div id="coursePaymentModal" style="display:none; position:fixed; z-index:99999; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.85); align-items:center; justify-content:center; padding:16px; overflow-y:auto;">
+                <div style="background:#14161b; border:2px solid #b08b45; border-radius:14px; width:100%; max-width:580px; position:relative; box-shadow:0 20px 60px rgba(0,0,0,0.9); color:#f1f5f9; overflow:hidden; margin:auto;" onclick="event.stopPropagation()">
+                    
+                    <!-- Modal Header -->
+                    <div style="background:linear-gradient(135deg, #1b1e26 0%, #111318 100%); padding:20px 24px; border-bottom:1px solid rgba(176,139,69,0.35); display:flex; align-items:center; justify-content:space-between;">
+                        <div>
+                            <span style="display:inline-block; font-size:10.5px; color:#b08b45; font-weight:700; letter-spacing:1.2px; text-transform:uppercase;">Step 2 of 2 &bull; Payment Verification</span>
+                            <h3 style="margin:3px 0 0 0; color:#ffffff; font-size:19px; font-weight:700;"><i class="fa fa-credit-card" style="color:#b08b45; margin-right:8px;"></i>Complete Payment &amp; Confirm Enrollment</h3>
+                        </div>
+                        <button type="button" onclick="closeCoursePaymentModal()" style="background:none; border:none; color:#94a3b8; font-size:28px; cursor:pointer; line-height:1;">&times;</button>
+                    </div>
+
+                    <!-- Modal Body -->
+                    <div style="padding:22px 24px;">
+                        <!-- Candidate & Fee Summary Strip -->
+                        <div style="background:rgba(176,139,69,0.1); border:1px solid rgba(176,139,69,0.35); border-radius:10px; padding:12px 16px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                            <div>
+                                <div style="font-size:11px; color:#94a3b8; text-transform:uppercase; font-weight:600;">Candidate Name</div>
+                                <div id="modalSummaryCandidateName" style="font-size:15px; font-weight:700; color:#ffffff;">-</div>
+                            </div>
+                            <div style="text-align:right;">
+                                <div style="font-size:11px; color:#94a3b8; text-transform:uppercase; font-weight:600;">Course Fee / Min. Advance</div>
+                                <div style="font-size:14px; font-weight:700; color:#e2c178;">Total: ₹<span id="modalSummaryTotalFee">@displayFee</span> &nbsp;|&nbsp; Min Adv: ₹2,000</div>
+                            </div>
+                        </div>
+
+                        <!-- Quick Scan QR link -->
+                        <div style="background:#1c1f28; border:1px dashed rgba(255,255,255,0.15); border-radius:8px; padding:10px 14px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; font-size:12.5px;">
+                            <span><i class="fa fa-info-circle" style="color:#b08b45;"></i> Pay via UPI (<b>bhandarydipta-2@okicici</b>) or Bank Transfer</span>
+                            <button type="button" onclick="openQrModal()" style="background:rgba(176,139,69,0.2); border:1px solid #b08b45; color:#e2c178; border-radius:6px; padding:4px 10px; font-size:12px; font-weight:600; cursor:pointer;">
+                                <i class="fa fa-qrcode"></i> View QR
+                            </button>
+                        </div>
+
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                            <!-- Course Batch -->
+                            <div style="grid-column: span 2;">
+                                <label style="display:block; font-size:12px; font-weight:700; color:#cbd5e1; text-transform:uppercase; margin-bottom:6px;">Selected Course Batch <span style="color:#ef4444;">*</span></label>
+                                <select id="modalCourseBatchId" class="cc-input-control" style="width:100%; background:#1e222d; color:#fff; border:1px solid rgba(176,139,69,0.4);">
+                                    <option value="">-- Select Course Batch --</option>
+                                </select>
+                            </div>
+
+                            <!-- Paid Amount -->
+                            <div>
+                                <label style="display:block; font-size:12px; font-weight:700; color:#cbd5e1; text-transform:uppercase; margin-bottom:6px;">Payment Amount (₹) <span style="color:#ef4444;">*</span></label>
+                                <input type="number" id="modalPayAmount" class="cc-input-control" value="2000" min="1" step="0.01" placeholder="e.g. 2000" style="width:100%; font-weight:700; color:#4ade80;" required />
+                            </div>
+
+                            <!-- Payment Mode -->
+                            <div>
+                                <label style="display:block; font-size:12px; font-weight:700; color:#cbd5e1; text-transform:uppercase; margin-bottom:6px;">Payment Mode <span style="color:#ef4444;">*</span></label>
+                                <select id="modalPayMode" class="cc-input-control" style="width:100%; background:#1e222d; color:#fff;">
+                                    <option value="UPI">UPI / GPay / PhonePe</option>
+                                    <option value="BANK_TRANSFER">Bank Transfer / NEFT</option>
+                                    <option value="CASH">Cash</option>
+                                    <option value="CHEQUE">Cheque</option>
+                                    <option value="CARD">Card</option>
+                                </select>
+                            </div>
+
+                            <!-- Payment Receiver -->
+                            <div>
+                                <label style="display:block; font-size:12px; font-weight:700; color:#cbd5e1; text-transform:uppercase; margin-bottom:6px;">Payment Receiver <span style="color:#ef4444;">*</span></label>
+                                <select id="modalPayReceiver" class="cc-input-control" style="width:100%; background:#1e222d; color:#fff;">
+                                    <option value="1">Dipto</option>
+                                    <option value="2">Bank</option>
+                                </select>
+                            </div>
+
+                            <!-- Transaction Reference / UTR -->
+                            <div>
+                                <label style="display:block; font-size:12px; font-weight:700; color:#cbd5e1; text-transform:uppercase; margin-bottom:6px;">Txn Ref / UTR No <span style="color:#ef4444;">*</span></label>
+                                <input type="text" id="modalPayTxnRef" class="cc-input-control" placeholder="Enter UPI Ref / UTR No..." style="width:100%;" required />
+                            </div>
+
+                            <!-- Remarks -->
+                            <div style="grid-column: span 2;">
+                                <label style="display:block; font-size:12px; font-weight:700; color:#cbd5e1; text-transform:uppercase; margin-bottom:6px;">Payment Notes / Remarks (Optional)</label>
+                                <input type="text" id="modalPayRemarks" class="cc-input-control" placeholder="Any additional payment note..." style="width:100%;" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Modal Footer -->
+                    <div style="background:#101217; padding:16px 24px; border-top:1px solid rgba(255,255,255,0.08); display:flex; justify-content:flex-end; gap:12px;">
+                        <button type="button" onclick="closeCoursePaymentModal()" style="background:transparent; border:1px solid #475569; color:#cbd5e1; padding:10px 18px; border-radius:8px; font-weight:600; cursor:pointer;">
+                            Cancel
+                        </button>
+                        <button type="button" id="btnConfirmPaymentAndEnroll" onclick="confirmAndSubmitCourseEnrollment()" style="background:linear-gradient(135deg, #c59f54 0%, #9b7832 100%); border:none; color:#111; padding:10px 22px; border-radius:8px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px;">
+                            <i class="fa fa-check-circle"></i> Confirm &amp; Submit Enrollment
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <!-- Script for full embedded registration form interactivity and syncing to print document -->
             <script>
+                var publicCourseBatches = [];
+                var publicPaymentReceivers = [];
+                var reportingDateStr = '@reportingDateText';
+                var returnDateStr = '@returnDateText';
+
                 function openQrModal() {
                     const modal = document.getElementById('qrModal');
                     if (modal) modal.style.display = 'flex';
+                }
+
+                function closeCoursePaymentModal() {
+                    const modal = document.getElementById('coursePaymentModal');
+                    if (modal) modal.style.display = 'none';
+                }
+
+                function autoCalcAgeFromDob(dobVal) {
+                    if (!dobVal) return;
+                    const dob = new Date(dobVal);
+                    if (isNaN(dob.getTime())) return;
+                    const today = new Date();
+                    let age = today.getFullYear() - dob.getFullYear();
+                    const m = today.getMonth() - dob.getMonth();
+                    if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
+                        age--;
+                    }
+                    if (age > 0 && age < 120) {
+                        const ageInput = document.getElementById('fullRegAge');
+                        if (ageInput) ageInput.value = age;
+                    }
                 }
 
                 function setFoodHabit(el, val) {
@@ -764,7 +905,75 @@
                 }
 
                 function toggleCourseCheck(el) {
-                    el.classList.toggle('checked');
+                    document.querySelectorAll('.cc-course-card').forEach(c => c.classList.remove('checked'));
+                    el.classList.add('checked');
+                    syncSelectedCourseCardToBatchDropdown();
+                }
+
+                function matchCourseTitleToBatchId(courseTitle) {
+                    if (!publicCourseBatches || publicCourseBatches.length === 0) return "";
+                    const t = (courseTitle || "").toUpperCase();
+                    for (let i = 0; i < publicCourseBatches.length; i++) {
+                        const b = publicCourseBatches[i];
+                        const bName = (b.courseName || b.CourseName || "").toUpperCase();
+                        const bCode = (b.courseCode || b.CourseCode || "").toUpperCase();
+                        if ((t.includes("ROCK") || t.includes("BASIC")) && (bName.includes("BASIC") || bCode.includes("BASIC"))) return b.courseBatchId || b.CourseBatchId;
+                        if (t.includes("CAMP") && (bName.includes("CAMP") || bCode.includes("CAMP"))) return b.courseBatchId || b.CourseBatchId;
+                        if ((t.includes("TREK") || t.includes("SENIOR")) && (bName.includes("TREK") || bCode.includes("TREK"))) return b.courseBatchId || b.CourseBatchId;
+                        if ((t.includes("PRACTICE") || t.includes("ROPE")) && (bName.includes("PRACTICE") || bCode.includes("PRACTICE"))) return b.courseBatchId || b.CourseBatchId;
+                    }
+                    return publicCourseBatches[0].courseBatchId || publicCourseBatches[0].CourseBatchId || "";
+                }
+
+                function syncSelectedCourseCardToBatchDropdown() {
+                    const checkedCard = document.querySelector('.cc-course-card.checked .cc-course-title');
+                    const selectedTitle = checkedCard ? checkedCard.textContent.trim() : "Basic Rock Climbing";
+                    const matchedId = matchCourseTitleToBatchId(selectedTitle);
+                    const batchSelect = document.getElementById('modalCourseBatchId');
+                    if (batchSelect && matchedId) {
+                        batchSelect.value = matchedId;
+                    }
+                }
+
+                function loadPublicRegistrationMeta() {
+                    fetch('/Home/GetPublicCourseRegistrationMeta')
+                        .then(r => r.json())
+                        .then(data => {
+                            if (!data) return;
+                            publicCourseBatches = data.batches || [];
+                            publicPaymentReceivers = data.receivers || [];
+
+                            const batchSelect = document.getElementById('modalCourseBatchId');
+                            if (batchSelect && publicCourseBatches.length > 0) {
+                                batchSelect.innerHTML = '';
+                                publicCourseBatches.forEach(b => {
+                                    const id = b.courseBatchId || b.CourseBatchId;
+                                    const name = b.courseName || b.CourseName || 'Course';
+                                    const yr = b.courseYear || b.CourseYear || '';
+                                    const fee = b.totalCourseFee || b.TotalCourseFee || 4000;
+                                    const opt = document.createElement('option');
+                                    opt.value = id;
+                                    opt.textContent = `${name} (${yr}) - Fee: ₹${fee}`;
+                                    opt.setAttribute('data-fee', fee);
+                                    batchSelect.appendChild(opt);
+                                });
+                                syncSelectedCourseCardToBatchDropdown();
+                            }
+
+                            const recSelect = document.getElementById('modalPayReceiver');
+                            if (recSelect && publicPaymentReceivers.length > 0) {
+                                recSelect.innerHTML = '';
+                                publicPaymentReceivers.forEach(r => {
+                                    const id = r.courseAccountantId || r.CourseAccountantId;
+                                    const name = r.name || r.Name || '';
+                                    const opt = document.createElement('option');
+                                    opt.value = id;
+                                    opt.textContent = name;
+                                    recSelect.appendChild(opt);
+                                });
+                            }
+                        })
+                        .catch(err => console.warn('Could not load registration meta:', err));
                 }
 
                 function prepareAndPrintRegistration() {
@@ -824,7 +1033,161 @@
                     window.print();
                 }
 
+                function confirmAndSubmitCourseEnrollment() {
+                    const getVal = id => (document.getElementById(id) ? document.getElementById(id).value.trim() : '');
+
+                    const batchId = parseInt(getVal("modalCourseBatchId")) || 0;
+                    const payAmount = parseFloat(getVal("modalPayAmount")) || 0;
+                    const payMode = getVal("modalPayMode") || "UPI";
+                    const payReceiverSelect = document.getElementById("modalPayReceiver");
+                    const payReceiver = payReceiverSelect ? payReceiverSelect.value : "1";
+                    const payReceiverName = (payReceiverSelect && payReceiverSelect.selectedIndex >= 0)
+                        ? payReceiverSelect.options[payReceiverSelect.selectedIndex].text
+                        : "Dipto";
+                    const payTxnRef = getVal("modalPayTxnRef");
+                    const payRemarks = getVal("modalPayRemarks");
+
+                    if (payAmount <= 0) {
+                        if (typeof Swal !== "undefined") {
+                            Swal.fire({ title: 'Payment Amount Required', text: 'Please enter a valid payment amount (e.g. ₹2000).', icon: 'warning', confirmButtonColor: '#b08b45' });
+                        } else {
+                            alert('Please enter a valid payment amount.');
+                        }
+                        return;
+                    }
+
+                    if (payMode !== "CASH" && !payTxnRef) {
+                        if (typeof Swal !== "undefined") {
+                            Swal.fire({ title: 'Transaction Reference Required', text: 'Please enter your UPI Transaction ID / UTR / Reference Number.', icon: 'warning', confirmButtonColor: '#b08b45' });
+                        } else {
+                            alert('Please enter your Transaction Reference / UTR Number.');
+                        }
+                        return;
+                    }
+
+                    const checkedCard = document.querySelector('.cc-course-card.checked .cc-course-title');
+                    const selectedCourseTitle = checkedCard ? checkedCard.textContent.trim() : "Basic Rock Climbing";
+
+                    const payload = {
+                        ClubActivityId: parseInt(getVal("fullRegActivityId")) || 0,
+                        CourseBatchId: batchId,
+                        SelectedCourseName: selectedCourseTitle,
+
+                        FullName: getVal("fullRegName"),
+                        FatherMotherName: getVal("fullRegParentName"),
+                        Address1: getVal("fullRegAddress1"),
+                        Address2: getVal("fullRegAddress2"),
+                        Place: getVal("fullRegPlace") || "Kolkata",
+                        Phone: getVal("fullRegPhone"),
+                        GuardianPhone: getVal("fullRegGuardianPhone"),
+                        Gender: getVal("fullRegGender") || "MALE",
+                        DateOfBirth: getVal("fullRegDob") || null,
+                        Age: parseInt(getVal("fullRegAge")) || null,
+                        BloodGroup: getVal("fullRegBloodGroup"),
+                        Profession: getVal("fullRegProfession"),
+                        Email: getVal("fullRegEmail"),
+                        MotherTongue: getVal("fullRegLanguage"),
+                        FoodHabit: getVal("foodHabitVal") || "Veg",
+                        Weight: getVal("fullRegWeight"),
+                        HeightFt: parseInt(getVal("fullRegHeightFt")) || null,
+                        HeightIn: parseInt(getVal("fullRegHeightIn")) || null,
+                        PreferableJourneyTime: getVal("fullRegJourneyTime"),
+                        PhysicalProblem: getVal("fullRegPhysicalProblem"),
+                        PreviousCampingExperience: getVal("campingExpVal") || "No",
+                        ReferencePerson: getVal("fullRegReferencePerson") || "Online Registration",
+
+                        EmergencyContactName: getVal("fullRegEmergName"),
+                        EmergencyRelationship: getVal("fullRegEmergRelation"),
+                        EmergencyPhone: getVal("fullRegEmergPhone"),
+                        EmergencyAddress: getVal("fullRegEmergAddress"),
+
+                        PaymentAmount: payAmount,
+                        PaymentMode: payMode,
+                        PaymentReceiver: payReceiver,
+                        PaymentReceiverName: payReceiverName,
+                        TransactionReference: payTxnRef,
+                        PaymentRemarks: payRemarks,
+
+                        ReportingDateText: reportingDateStr,
+                        ReturnDateText: returnDateStr
+                    };
+
+                    const btn = document.getElementById("btnConfirmPaymentAndEnroll");
+                    const origHtml = btn.innerHTML;
+                    btn.disabled = true;
+                    btn.innerHTML = "<i class='fa fa-spinner fa-spin'></i> Processing Enrollment...";
+
+                    fetch('/Home/SubmitOnlineCourseEnrollment', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    })
+                    .then(r => r.json())
+                    .then(res => {
+                        btn.disabled = false;
+                        btn.innerHTML = origHtml;
+
+                        if (res && res.success) {
+                            closeCoursePaymentModal();
+                            const regNo = res.registrationNumber || 'REG-CONFIRMED';
+                            const cName = res.courseName || selectedCourseTitle;
+                            const emailNote = res.emailSent
+                                ? `<div style="margin-top:10px; color:#16a34a; font-weight:600;"><i class="fa fa-envelope"></i> An official confirmation email has been sent to <b>${payload.Email}</b>.</div>`
+                                : `<div style="margin-top:10px; color:#64748b; font-size:13px;"><i class="fa fa-info-circle"></i> Please save your Registration Number and print your form for reporting.</div>`;
+
+                            if (typeof Swal !== "undefined") {
+                                Swal.fire({
+                                    title: 'Enrollment Confirmed!',
+                                    html: `
+                                        <div style="text-align:left; font-size:14px; line-height:1.6;">
+                                            <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:12px 14px; margin-bottom:12px; text-align:center;">
+                                                <div style="font-size:11.5px; color:#15803d; text-transform:uppercase; font-weight:700;">Registration Number</div>
+                                                <div style="font-size:22px; font-weight:800; color:#166534;">${regNo}</div>
+                                                <span style="display:inline-block; background:#16a34a; color:#fff; font-size:11px; font-weight:700; padding:2px 10px; border-radius:12px; margin-top:4px;">${res.status || 'CONFIRMED'}</span>
+                                            </div>
+                                            <div><b>Participant:</b> ${payload.FullName}</div>
+                                            <div><b>Course:</b> ${cName} (${res.courseYear || new Date().getFullYear()})</div>
+                                            <div><b>Amount Paid:</b> ₹${payAmount.toFixed(2)} (${payMode}${payTxnRef ? ' - Ref: ' + payTxnRef : ''})</div>
+                                            ${emailNote}
+                                        </div>
+                                    `,
+                                    icon: 'success',
+                                    showCancelButton: true,
+                                    confirmButtonColor: '#b08b45',
+                                    cancelButtonColor: '#334155',
+                                    confirmButtonText: '<i class="fa fa-print"></i> Print / Save Form as PDF',
+                                    cancelButtonText: 'Done'
+                                }).then((result) => {
+                                    if (result.isConfirmed) {
+                                        prepareAndPrintRegistration();
+                                    }
+                                });
+                            } else {
+                                alert(`Enrollment Confirmed! Registration No: ${regNo}`);
+                            }
+                        } else {
+                            const errMsg = (res && res.message) ? res.message : 'Could not complete enrollment. Please verify your details.';
+                            if (typeof Swal !== "undefined") {
+                                Swal.fire({ title: 'Enrollment Error', text: errMsg, icon: 'error', confirmButtonColor: '#b08b45' });
+                            } else {
+                                alert(errMsg);
+                            }
+                        }
+                    })
+                    .catch(err => {
+                        btn.disabled = false;
+                        btn.innerHTML = origHtml;
+                        if (typeof Swal !== "undefined") {
+                            Swal.fire({ title: 'Network Error', text: 'Unable to submit enrollment. Please try again.', icon: 'error', confirmButtonColor: '#b08b45' });
+                        } else {
+                            alert('Network error while submitting enrollment.');
+                        }
+                    });
+                }
+
                 document.addEventListener("DOMContentLoaded", function () {
+                    loadPublicRegistrationMeta();
+
                     const form = document.getElementById("fullCourseRegistrationForm");
                     if (form) {
                         form.addEventListener("submit", function (e) {
@@ -834,90 +1197,32 @@
                             const email = document.getElementById("fullRegEmail").value.trim();
                             const phone = document.getElementById("fullRegPhone").value.trim();
                             const parentName = document.getElementById("fullRegParentName").value.trim();
-                            const guardianPhone = document.getElementById("fullRegGuardianPhone").value.trim();
                             const address1 = document.getElementById("fullRegAddress1").value.trim();
-                            const address2 = document.getElementById("fullRegAddress2").value.trim();
-                            const emergName = document.getElementById("fullRegEmergName").value.trim();
-                            const emergPhone = document.getElementById("fullRegEmergPhone").value.trim();
-                            const foodHabit = document.getElementById("foodHabitVal").value;
-                            const campingExp = document.getElementById("campingExpVal").value;
-                            const activityId = parseInt(document.getElementById("fullRegActivityId").value) || 0;
 
-                            // Selected courses
-                            const selectedCourses = [];
-                            document.querySelectorAll('.cc-course-card.checked').forEach(c => {
-                                const title = c.querySelector('.cc-course-title');
-                                if (title) selectedCourses.push(title.textContent.trim());
-                            });
-
-                            const notes = "Parent: " + parentName + " (" + guardianPhone + ") | Address: " + address1 + " " + address2 +
-                                          " | Courses: " + selectedCourses.join(", ") + " | Food: " + foodHabit + " | Exp: " + campingExp +
-                                          " | Emergency: " + emergName + " (" + emergPhone + ")";
-
-                            const submitBtn = document.getElementById("btnSubmitFullRegistration");
-                            const originalText = submitBtn.innerHTML;
-                            submitBtn.disabled = true;
-                            submitBtn.innerHTML = "<i class='fa fa-spinner fa-spin'></i> Submitting...";
-
-                            const dto = {
-                                FullName: name,
-                                Email: email,
-                                PhoneNumber: phone,
-                                ClubActivityId: activityId,
-                                Message: notes
-                            };
-
-                            fetch('/Home/CreateActivityInterest', {
-                                method: 'POST',
-                                headers: {
-                                    'Content-Type': 'application/json'
-                                },
-                                body: JSON.stringify(dto)
-                            })
-                            .then(response => response.json())
-                            .then(data => {
-                                submitBtn.disabled = false;
-                                submitBtn.innerHTML = originalText;
-
-                                if (data && data.success === true) {
-                                    if (typeof Swal !== "undefined") {
-                                        Swal.fire({
-                                            title: 'Registration Submitted!',
-                                            html: 'Your registration application has been received.<br><br><b>Next step:</b> Complete your advance payment using UPI QR or Bank Transfer, and print/save your registration form.',
-                                            icon: 'success',
-                                            confirmButtonColor: '#b08b45'
-                                        });
-                                    } else {
-                                        alert('Registration application submitted successfully! Please proceed with payment.');
-                                    }
-                                } else {
-                                    const errMsg = data && data.errorMassage && data.errorMassage.length > 0 ? data.errorMassage[0] : 'Registration submitted! Please save/print your form and complete payment.';
-                                    if (typeof Swal !== "undefined") {
-                                        Swal.fire({
-                                            title: 'Application Received',
-                                            text: errMsg,
-                                            icon: 'info',
-                                            confirmButtonColor: '#b08b45'
-                                        });
-                                    } else {
-                                        alert(errMsg);
-                                    }
-                                }
-                            })
-                            .catch(err => {
-                                submitBtn.disabled = false;
-                                submitBtn.innerHTML = originalText;
+                            if (!name || !phone || !email || !parentName || !address1) {
                                 if (typeof Swal !== "undefined") {
                                     Swal.fire({
-                                        title: 'Application Saved',
-                                        text: 'Your registration has been processed. Please print your form and complete payment.',
-                                        icon: 'success',
+                                        title: 'Required Fields Missing',
+                                        text: 'Please fill in Name, Father/Mother Name, Address, Contact Number, and Email Address.',
+                                        icon: 'warning',
                                         confirmButtonColor: '#b08b45'
                                     });
                                 } else {
-                                    alert('Registration completed! Please print and pay.');
+                                    alert('Please fill in all required fields.');
                                 }
-                            });
+                                return;
+                            }
+
+                            // Populate and open Step 2 Payment Modal
+                            const summaryNameEl = document.getElementById("modalSummaryCandidateName");
+                            if (summaryNameEl) summaryNameEl.textContent = name;
+
+                            syncSelectedCourseCardToBatchDropdown();
+
+                            const payModal = document.getElementById("coursePaymentModal");
+                            if (payModal) {
+                                payModal.style.display = "flex";
+                            }
                         });
                     }
                 });

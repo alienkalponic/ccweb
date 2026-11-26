@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using ProjectWeb.Application.Common.Repository;
@@ -16,6 +16,7 @@ namespace ProjectWeb.Infrastucture.Service
         private readonly IHttpClientFactory _clientFactory;
         private readonly string projectUrl;
         private readonly IBaseService _baseService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly ILogger<CourseManagementRepository> _logger;
 
         public CourseManagementRepository(
@@ -27,6 +28,7 @@ namespace ProjectWeb.Infrastucture.Service
         {
             _baseService = baseService;
             _clientFactory = clientFactory;
+            _httpContextAccessor = httpContextAccessor;
             _logger = logger;
 
             var envName = configuration["ASPNETCORE_ENVIRONMENT"] ?? "Production";
@@ -73,7 +75,7 @@ namespace ProjectWeb.Infrastucture.Service
             {
                 ApiType = StaticDetails.ApiType.GET,
                 Url = projectUrl.TrimEnd('/') + "/api/CourseManagement/get-all-course" + query
-            }, withBearer: true);
+            }, withBearer: false);
         }
 
         public async Task<T> GetCourseById<T>(long id)
@@ -82,7 +84,7 @@ namespace ProjectWeb.Infrastucture.Service
             {
                 ApiType = StaticDetails.ApiType.GET,
                 Url = projectUrl.TrimEnd('/') + "/api/CourseManagement/get-course/" + id
-            }, withBearer: true);
+            }, withBearer: false);
         }
 
         // ==========================================
@@ -121,7 +123,7 @@ namespace ProjectWeb.Infrastucture.Service
             {
                 ApiType = StaticDetails.ApiType.GET,
                 Url = projectUrl.TrimEnd('/') + "/api/CourseManagement/get-all-course-batch" + query
-            }, withBearer: true);
+            }, withBearer: false);
         }
 
         public async Task<T> GetCourseBatchById<T>(long id)
@@ -130,7 +132,7 @@ namespace ProjectWeb.Infrastucture.Service
             {
                 ApiType = StaticDetails.ApiType.GET,
                 Url = projectUrl.TrimEnd('/') + "/api/CourseManagement/get-course-batch/" + id
-            }, withBearer: true);
+            }, withBearer: false);
         }
 
         // ==========================================
@@ -138,24 +140,26 @@ namespace ProjectWeb.Infrastucture.Service
         // ==========================================
         public async Task<T> CreateEnrollment<T>(CreateEnrollmentDto dto)
         {
+            bool isAuthenticated = _httpContextAccessor?.HttpContext?.User?.Identity?.IsAuthenticated == true;
             return await _baseService.SendAsync<T>(new APIRequest
             {
                 ApiType = StaticDetails.ApiType.POST,
                 Data = dto,
                 Url = projectUrl.TrimEnd('/') + "/api/CourseManagement/create-enrollment",
                 ContentType = StaticDetails.ContentType.Json
-            }, withBearer: true);
+            }, withBearer: isAuthenticated);
         }
 
         public async Task<T> UpdateEnrollment<T>(UpdateEnrollmentDto dto)
         {
+            bool isAuthenticated = _httpContextAccessor?.HttpContext?.User?.Identity?.IsAuthenticated == true;
             return await _baseService.SendAsync<T>(new APIRequest
             {
                 ApiType = StaticDetails.ApiType.POST,
                 Data = dto,
                 Url = projectUrl.TrimEnd('/') + "/api/CourseManagement/update-enrollment",
                 ContentType = StaticDetails.ContentType.Json
-            }, withBearer: true);
+            }, withBearer: isAuthenticated);
         }
 
         public async Task<T> GetAllEnrollment<T>(long? courseId = null, int? year = null, string? status = null, string? paymentStatus = null, bool? formSubmitted = null, DateTime? dateFrom = null, DateTime? dateTo = null, int pageNumber = 1, int pageSize = 10, string search = "")
