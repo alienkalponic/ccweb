@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "ActivitiesDetails";
     Layout = "~/Views/Shared/Admin_Layout.cshtml";
 }
@@ -9,10 +9,6 @@
     var ROLE_NAME = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Role)?.Value;
     var projectApiUrl = Configuration.GetSection("ServiceUrls")["ProjectAPI"];
 }
-
-<script>
-    var _ProjectAPI = '@projectApiUrl';
-</script>
 
 @if (ROLE_NAME == "Developer" || ROLE_NAME == "Administrator" || ROLE_NAME == "2")
 {

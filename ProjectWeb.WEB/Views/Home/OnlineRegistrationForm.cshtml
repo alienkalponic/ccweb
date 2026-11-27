@@ -29,10 +29,8 @@
     <title>Redirecting to Course Registration Form...</title>
 </head>
 <body style="background:#000; color:#b08b45; font-family:'Segoe UI', sans-serif; text-align:center; padding-top:20vh;">
+    <input type="hidden" id="hiddenRedirectUrl" value="@redirectUrl" />
     <h2>Redirecting to Course Registration Form...</h2>
     <p style="color:#aaa;">If you are not redirected automatically within a few seconds, <a href="@redirectUrl" style="color:#b08b45; font-weight:bold;">click here</a>.</p>
-    <script>
-        window.location.replace('@redirectUrl');
-    </script>
 </body>
 </html>

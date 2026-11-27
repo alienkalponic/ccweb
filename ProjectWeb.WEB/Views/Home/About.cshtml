@@ -486,7 +486,5 @@
     }
 }
 
-<script>
-    window.dbAboutPeople = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(activePeopleList));
-</script>
+<input type="hidden" id="dbAboutPeopleJson" value="@Newtonsoft.Json.JsonConvert.SerializeObject(activePeopleList)" />
 <script src="https://cdn.jsdelivr.net/npm/swiper@9/swiper-bundle.min.js"></script>

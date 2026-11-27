@@ -1,4 +1,9 @@
-﻿<!DOCTYPE html>
+@using Microsoft.Extensions.Configuration
+@inject IConfiguration Configuration
+@{
+    var projectApiUrl = Configuration.GetSection("ServiceUrls")["ProjectAPI"];
+}
+<!DOCTYPE html>
 <html>
 <head>
     @{Html.RenderPartial("Admin_Header"); }
@@ -6,6 +11,7 @@
 </head>
 
 <body class="admin-modern">
+    <input type="hidden" id="hdnProjectAPI" value="@projectApiUrl" />
     <div class="nav_overlay" onclick="toggleSidebar()"> </div>
     @*<div class="load_overlay"> </div>*@
     <div class="msg_panel error_msg Header_TopMsg"></div>

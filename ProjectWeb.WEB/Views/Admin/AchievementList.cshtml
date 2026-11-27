@@ -168,17 +168,4 @@
             </div>
         </div>
     </div>
-
-    @section Scripts {
-        <script>
-            var _ProjectAPI = '@projectApiUrl';
-            var galleryUrls = {
-                getAll: '@Url.Action("GetGalleryList", "Admin")',
-                getById: '@Url.Action("GetGalleryById", "Admin")',
-                create: '@Url.Action("CreateGallery", "Admin")',
-                update: '@Url.Action("UpdateGallery", "Admin")',
-                delete: '@Url.Action("DeleteGallery", "Admin")'
-            };
-        </script>
-    }
 }

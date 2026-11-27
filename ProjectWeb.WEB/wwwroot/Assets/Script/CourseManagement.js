@@ -5,6 +5,11 @@
 
 $(document).ready(function () {
     var _BaseURL = window.location.origin;
+    var projectApiInput = document.getElementById("hdnProjectAPI");
+    if (typeof window._ProjectAPI === "undefined" || !window._ProjectAPI) {
+        window._ProjectAPI = projectApiInput ? projectApiInput.value : "";
+    }
+    var _ProjectAPI = window._ProjectAPI;
     var action_name = !$.isNull($.getactionname()) ? $.getactionname().toLowerCase() : "";
     var controller_name = !$.isNull($.getcontrollername()) ? $.getcontrollername().toLowerCase() : "";
 

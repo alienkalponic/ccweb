@@ -10,9 +10,6 @@
     var ROLE_NAME = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Role)?.Value;
     var projectApiUrl = Configuration.GetSection("ServiceUrls")["ProjectAPI"];
 }
-<script>
-    var _ProjectAPI = '@projectApiUrl';
-</script>
 @section Styles {
     <!-- Quill.js Snow Theme -->
     <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">

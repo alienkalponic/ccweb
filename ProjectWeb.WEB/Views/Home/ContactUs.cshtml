@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "Contact Us";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
@@ -65,16 +65,3 @@
 
     </div>
 </section>
-
-<script>
-    // SCROLL REVEAL
-    window.addEventListener("scroll",()=>{
-        document.querySelectorAll(".reveal").forEach(el=>{
-            let pos = el.getBoundingClientRect().top;
-            let screen = window.innerHeight / 1.2;
-            if(pos < screen){
-                el.classList.add("active");
-            }
-        });
-    });
-</script>

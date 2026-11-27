@@ -25,7 +25,59 @@ $(document).ready(function () {
         }
     });
 
+    // Global Toastr Options
+    if (typeof toastr !== "undefined") {
+        toastr.options = {
+            "closeButton": true,
+            "debug": false,
+            "newestOnTop": true,
+            "progressBar": true,
+            "positionClass": "toast-top-right",
+            "preventDuplicates": true,
+            "onclick": null,
+            "showDuration": "300",
+            "hideDuration": "1000",
+            "timeOut": "5000",
+            "extendedTimeOut": "1000",
+            "showEasing": "swing",
+            "hideEasing": "linear",
+            "showMethod": "fadeIn",
+            "hideMethod": "fadeOut"
+        };
+    }
+
+    // Left Sidebar Sub-menu Accordion & Active Menu Highlight
+    document.querySelectorAll(".sub-menu > a").forEach(function (menu) {
+        menu.addEventListener("click", function (e) {
+            e.preventDefault();
+            const submenu = this.nextElementSibling;
+            if (submenu && submenu.classList.contains("sub")) {
+                submenu.classList.toggle("open");
+                this.classList.toggle("active");
+            }
+        });
+    });
+
+    const currentAdminPath = window.location.pathname;
+    document.querySelectorAll(".sidebar-menu a").forEach(function (link) {
+        if (link.getAttribute("href") && currentAdminPath.includes(link.getAttribute("href"))) {
+            link.classList.add("active");
+            let parent = link.closest(".sub");
+            while (parent) {
+                parent.classList.add("open");
+                let toggle = parent.previousElementSibling;
+                if (toggle) toggle.classList.add("active");
+                parent = parent.parentElement.closest(".sub");
+            }
+        }
+    });
+
     var _BaseURL = window.location.origin;
+    var projectApiInput = document.getElementById("hdnProjectAPI");
+    if (typeof window._ProjectAPI === "undefined" || !window._ProjectAPI) {
+        window._ProjectAPI = projectApiInput ? projectApiInput.value : "";
+    }
+    var _ProjectAPI = window._ProjectAPI;
     var action_name = !$.isNull($.getactionname()) ? $.getactionname().toLowerCase() : "";
     var contollername = !$.isNull($.getcontrollername()) ? $.getcontrollername().toLowerCase() : "";
 

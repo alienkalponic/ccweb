@@ -22,12 +22,7 @@
 <script src="~/Assets/Admin/Js/dropdown.min.js"></script>
 <script src="~/Assets/Admin/Js/kebab.min.js"></script>
 <script src="~/Assets/Admin/Js/NewDataTable.js"></script>
-
-<script>
-    if (typeof Swiper === 'undefined') {
-        document.write('<script src="@Url.Content("~/Assets/Js/swiper.min.js")"><\/script>');
-    }
-</script>
+<script src="~/Assets/Js/swiper.min.js"></script>
 <script src="~/Assets/Js/flickity.pkgd.min.js"></script>
 <script src="~/Assets/Js/jquery.waypoints.min.js"></script>
 <script src="~/Assets/Js/jquery.counterup.min.js"></script>
@@ -48,7 +43,8 @@
 <script src="~/Assets/Admin/Js/ckeditor/config.js"></script>
 <script src="~/Assets/Admin/Js/ckeditor/styles.js"></script>
 
-
+<!-- Toastr.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
 
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="~/Assets/Script/flatpickr-year-dropdown.js" asp-append-version="true"></script>
@@ -59,29 +55,6 @@
 <script src="~/Assets/Script/Home.js" asp-append-version="true"></script>
 <script src="~/Assets/Script/About.js" asp-append-version="true"></script>
 <script src="~/Assets/Script/Public.js" asp-append-version="true"></script>
-
-<!-- Toastr.js -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
-<script>
-    toastr.options = {
-        "closeButton": true,
-        "debug": false,
-        "newestOnTop": true,
-        "progressBar": true,
-        "positionClass": "toast-top-right",
-        "preventDuplicates": true,
-        "onclick": null,
-        "showDuration": "300",
-        "hideDuration": "1000",
-        "timeOut": "5000",
-        "extendedTimeOut": "1000",
-        "showEasing": "swing",
-        "hideEasing": "linear",
-        "showMethod": "fadeIn",
-        "hideMethod": "fadeOut"
-    };
-</script>
-
 <script src="~/Assets/Script/Gallery.js" asp-append-version="true"></script>
 <script src="~/Assets/Js/gallery.js" asp-append-version="true"></script>
 

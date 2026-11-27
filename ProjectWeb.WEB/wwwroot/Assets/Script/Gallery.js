@@ -68,6 +68,84 @@ $(document).ready(function () {
     // Auto-trigger on page load
     window.initInstagramRealTimeFeed();
 
+    // =========================================================================
+    // ACTION: index (GalleryContent/Index Album Filter & Search)
+    // =========================================================================
+    if ((contollername === "gallerycontent" && (action_name === "index" || action_name === "")) || document.getElementById("albumGrid")) {
+        const filterBtns = document.querySelectorAll(".gallery-filter-btn");
+        const albumCards = document.querySelectorAll(".gallery-card");
+        const searchInput = document.getElementById("albumSearchInput");
+
+        function filterAlbums() {
+            const activeBtn = document.querySelector(".gallery-filter-btn.active");
+            const activeFilter = activeBtn ? activeBtn.getAttribute("data-filter") : "all";
+            const searchQuery = searchInput ? searchInput.value.toLowerCase().trim() : "";
+
+            albumCards.forEach(function (card) {
+                const category = card.getAttribute("data-category");
+                const title = (card.getAttribute("data-title") || "").toLowerCase();
+
+                const matchesFilter = activeFilter === "all" || category === activeFilter;
+                const matchesSearch = title.includes(searchQuery);
+
+                if (matchesFilter && matchesSearch) {
+                    card.style.display = "block";
+                    card.style.animation = "fadeIn 0.5s ease forwards";
+                } else {
+                    card.style.display = "none";
+                }
+            });
+        }
+
+        filterBtns.forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                filterBtns.forEach(function (b) { b.classList.remove("active"); });
+                this.classList.add("active");
+                filterAlbums();
+            });
+        });
+
+        if (searchInput) {
+            searchInput.addEventListener("input", filterAlbums);
+        }
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const targetFilter = urlParams.get("filter") || urlParams.get("category") || window.location.hash.replace("#", "");
+        if (targetFilter && filterBtns.length > 0) {
+            const searchKey = targetFilter.toLowerCase().trim();
+            let matchedBtn = null;
+
+            filterBtns.forEach(function (btn) {
+                const btnFilter = (btn.getAttribute("data-filter") || "").toLowerCase().trim();
+                if (btnFilter === searchKey) {
+                    matchedBtn = btn;
+                }
+            });
+
+            if (!matchedBtn) {
+                filterBtns.forEach(function (btn) {
+                    const btnFilter = (btn.getAttribute("data-filter") || "").toLowerCase().trim();
+                    if (btnFilter.includes(searchKey) || searchKey.includes(btnFilter)) {
+                        matchedBtn = btn;
+                    }
+                });
+            }
+
+            if (matchedBtn) {
+                filterBtns.forEach(function (b) { b.classList.remove("active"); });
+                matchedBtn.classList.add("active");
+                filterAlbums();
+
+                setTimeout(function () {
+                    const albumGrid = document.getElementById("albumGrid");
+                    if (albumGrid) {
+                        albumGrid.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }
+                }, 300);
+            }
+        }
+    }
+
     if (action_name === "details" || window.location.pathname.toLowerCase().includes("/details")) {
         const urlParams = new URLSearchParams(window.location.search);
         const pathSegments = window.location.pathname.split('/').filter(Boolean);

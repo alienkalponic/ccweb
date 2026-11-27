@@ -3,6 +3,9 @@ $(document).ready(function () {
     var action_name = !$.isNull($.getactionname()) ? $.getactionname().toLowerCase() : "";
     var contollername = !$.isNull($.getcontrollername()) ? $.getcontrollername().toLowerCase() : "";
 
+    // =========================================================================
+    // Global Swiper Active Slide Animation & Quick Strip Observer
+    // =========================================================================
     function animateActiveSlide() {
         const activeSlide = document.querySelector(".swiper-slide-active");
         if (!activeSlide) return;
@@ -13,12 +16,10 @@ $(document).ready(function () {
         title.classList.remove("animate__animated", "animate__zoomIn");
         void title.offsetWidth;
         title.classList.add("animate__animated", "animate__zoomIn");
-
-        console.log("🎯 Animation applied");
     }
 
     animateActiveSlide();
-    let interval = setInterval(animateActiveSlide, 3000);
+    setInterval(animateActiveSlide, 3000);
 
     // Smooth scroll to Course Registration Form if anchor clicked
     $(document).on('click', '#btnRegistrationForm', function (e) {
@@ -31,7 +32,6 @@ $(document).ready(function () {
 
     // Click anywhere on activity photo card in OUR ACTIVITY section to navigate like Know more button
     $(document).on('click', '.slide-card', function (e) {
-        // If clicking directly on an anchor or button inside, allow its default action
         if ($(e.target).closest('a').length > 0) {
             return;
         }
@@ -42,9 +42,7 @@ $(document).ready(function () {
         }
     });
 
-    // =========================================================================
     // Quick Action Strip Scroll & Reload Animation Observer
-    // =========================================================================
     function initQuickStripAnimation() {
         const stripEl = document.querySelector('.cc-quick-strip-section');
         if (!stripEl) return;
@@ -67,7 +65,6 @@ $(document).ready(function () {
             stripEl.classList.add('is-visible');
         }
 
-        // Safety fallback: ensure cards are always revealed after brief delay
         setTimeout(function () {
             if (stripEl) {
                 stripEl.classList.add('is-visible');
@@ -76,4 +73,753 @@ $(document).ready(function () {
     }
 
     initQuickStripAnimation();
+
+    // =========================================================================
+    // ACTION: index (Home/Index)
+    // =========================================================================
+    if (action_name === "index" || action_name === "" || document.getElementById("videoPlayBtn")) {
+        let player;
+
+        window.onYouTubeIframeAPIReady = function () {
+            if (typeof YT !== "undefined" && YT.Player && document.getElementById("rightVideo")) {
+                player = new YT.Player('rightVideo');
+            }
+        };
+
+        // If YT API already loaded before ready
+        if (typeof YT !== "undefined" && YT.Player && document.getElementById("rightVideo") && !player) {
+            try {
+                player = new YT.Player('rightVideo');
+            } catch (e) { }
+        }
+
+        const videoPlayBtn = document.getElementById("videoPlayBtn");
+        if (videoPlayBtn) {
+            videoPlayBtn.addEventListener("click", function () {
+                if (player && player.playVideo) {
+                    player.playVideo();
+                }
+
+                const titleSection = document.querySelector(".HomeVideoTitleSection");
+                if (titleSection) {
+                    titleSection.classList.add("animate_it");
+                    titleSection.classList.remove("animate_reverse");
+                }
+
+                this.style.display = "none";
+            });
+        }
+    }
+
+    // =========================================================================
+    // ACTION: contactus (Home/ContactUs)
+    // =========================================================================
+    if (action_name === "contactus" || document.querySelectorAll(".reveal").length > 0) {
+        window.addEventListener("scroll", function () {
+            document.querySelectorAll(".reveal").forEach(function (el) {
+                let pos = el.getBoundingClientRect().top;
+                let screen = window.innerHeight / 1.2;
+                if (pos < screen) {
+                    el.classList.add("active");
+                }
+            });
+        });
+    }
+
+    // =========================================================================
+    // ACTION: gallery (Home/Gallery Expedition Dossier Report)
+    // =========================================================================
+    if ((contollername === "home" && action_name === "gallery") || document.getElementById("imageLightbox")) {
+        const sections = document.querySelectorAll('.scroll-reveal');
+        if ('IntersectionObserver' in window) {
+            const observerOptions = { threshold: 0.1, rootMargin: '0px 0px -50px 0px' };
+            const observer = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                    }
+                });
+            }, observerOptions);
+
+            sections.forEach(function (section) { observer.observe(section); });
+        } else {
+            sections.forEach(function (s) { s.classList.add('visible'); });
+        }
+
+        const modal = document.getElementById("imageLightbox");
+        const closeBtn = document.querySelector("#imageLightbox .lightbox-close") || document.querySelector(".lightbox-close");
+
+        window.openLightbox = function (src, caption) {
+            if (!modal) return;
+            const modalImg = document.getElementById("img01");
+            const captionElem = document.getElementById("lightboxCaption");
+
+            if (modalImg) modalImg.src = src;
+            if (captionElem) {
+                if (caption && caption.trim()) {
+                    captionElem.textContent = caption;
+                    captionElem.style.display = "block";
+                } else {
+                    captionElem.style.display = "none";
+                }
+            }
+
+            modal.style.display = "flex";
+            document.body.style.overflow = "hidden";
+            setTimeout(function () {
+                modal.classList.add("active");
+            }, 10);
+        };
+
+        window.closeLightbox = function () {
+            if (!modal) return;
+            modal.classList.remove("active");
+            setTimeout(function () {
+                modal.style.display = "none";
+                document.body.style.overflow = "auto";
+            }, 300);
+        };
+
+        if (closeBtn && modal) closeBtn.onclick = window.closeLightbox;
+        if (modal) {
+            modal.onclick = function (e) {
+                if (e.target === modal || e.target.classList.contains('lightbox-dialog')) {
+                    window.closeLightbox();
+                }
+            };
+        }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === "Escape" && modal && modal.style.display === "flex") {
+                window.closeLightbox();
+            }
+        });
+
+        function showToast(msg) {
+            const toast = document.getElementById("reportToast");
+            const toastMsg = document.getElementById("toastMessage");
+            if (!toast) return;
+            if (toastMsg) toastMsg.textContent = msg;
+            toast.classList.add("show");
+            setTimeout(function () {
+                toast.classList.remove("show");
+            }, 3000);
+        }
+
+        function fallbackCopy(text) {
+            const input = document.createElement("input");
+            input.value = text;
+            document.body.appendChild(input);
+            input.select();
+            document.execCommand("copy");
+            document.body.removeChild(input);
+            showToast("Dossier URL copied to clipboard!");
+        }
+
+        window.copyReportUrl = function () {
+            const url = window.location.href;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(function () {
+                    showToast("Dossier URL copied to clipboard!");
+                }).catch(function () {
+                    fallbackCopy(url);
+                });
+            } else {
+                fallbackCopy(url);
+            }
+        };
+    }
+
+    // =========================================================================
+    // ACTION: activityinfodetails (Home/ActivityInfoDetails)
+    // =========================================================================
+    if (action_name === "activityinfodetails" || document.getElementById("fullCourseRegistrationForm")) {
+        var publicCourseBatches = [];
+        var publicPaymentReceivers = [];
+        var reportingDateEl = document.getElementById("hiddenReportingDateText");
+        var returnDateEl = document.getElementById("hiddenReturnDateText");
+        var totalFeeEl = document.getElementById("hiddenDefaultCourseFee");
+        var reportingDateStr = reportingDateEl ? reportingDateEl.value : "";
+        var returnDateStr = returnDateEl ? returnDateEl.value : "";
+        var defaultNumFee = totalFeeEl ? (parseFloat(totalFeeEl.value) || 4000) : 4000;
+        var lastSubmittedPrintSnapshot = null;
+
+        window.validateModalAdvancePayment = function (inputEl) {
+            const val = parseFloat(inputEl.value) || 0;
+            const errEl = document.getElementById('modalPayAmountError');
+            if (val < 2000) {
+                inputEl.style.borderColor = '#ef4444';
+                inputEl.style.color = '#f87171';
+                if (errEl) errEl.style.display = 'block';
+                return false;
+            } else {
+                inputEl.style.borderColor = '';
+                inputEl.style.color = '#4ade80';
+                if (errEl) errEl.style.display = 'none';
+                return true;
+            }
+        };
+
+        window.captureFormSnapshot = function (extraData) {
+            const getVal = function (id) { return (document.getElementById(id) ? document.getElementById(id).value.trim() : ''); };
+            const selectedTitles = Array.from(document.querySelectorAll('.cc-course-card.checked .cc-course-title')).map(function (t) { return t.textContent.trim(); });
+            return Object.assign({
+                Name: getVal("fullRegName"),
+                Parent: getVal("fullRegParentName"),
+                Address1: getVal("fullRegAddress1"),
+                Address2: getVal("fullRegAddress2"),
+                Phone: getVal("fullRegPhone"),
+                GuardianPhone: getVal("fullRegGuardianPhone"),
+                Gender: getVal("fullRegGender"),
+                Dob: getVal("fullRegDob"),
+                Age: getVal("fullRegAge"),
+                Blood: getVal("fullRegBloodGroup"),
+                Profession: getVal("fullRegProfession"),
+                Email: getVal("fullRegEmail"),
+                Language: getVal("fullRegLanguage"),
+                Weight: getVal("fullRegWeight"),
+                HeightFt: getVal("fullRegHeightFt"),
+                HeightIn: getVal("fullRegHeightIn"),
+                Problem: getVal("fullRegPhysicalProblem"),
+                Place: getVal("fullRegPlace") || "Kolkata",
+                FoodVal: document.getElementById("foodHabitVal") ? document.getElementById("foodHabitVal").value : 'Veg',
+                ExpVal: document.getElementById("campingExpVal") ? document.getElementById("campingExpVal").value : 'No',
+                SelectedTitles: selectedTitles,
+                EmergName: getVal("fullRegEmergName"),
+                EmergRel: getVal("fullRegEmergRelation"),
+                EmergPhone: getVal("fullRegEmergPhone"),
+                EmergAddr: getVal("fullRegEmergAddress"),
+                PaidAmount: parseFloat(getVal("modalPayAmount")) || 2000,
+                TotalFee: defaultNumFee
+            }, extraData || {});
+        };
+
+        window.resetFullCourseRegistrationForm = function () {
+            const form = document.getElementById("fullCourseRegistrationForm");
+            if (form) form.reset();
+
+            const foodInput = document.getElementById("foodHabitVal");
+            if (foodInput) foodInput.value = "Veg";
+            const expInput = document.getElementById("campingExpVal");
+            if (expInput) expInput.value = "No";
+
+            document.querySelectorAll('.cc-toggle-pills').forEach(function (group) {
+                const pills = group.querySelectorAll('.cc-toggle-pill');
+                pills.forEach(function (p) {
+                    const txt = p.textContent.trim();
+                    if (txt === 'Veg' || txt === 'No') {
+                        p.classList.add('active');
+                    } else {
+                        p.classList.remove('active');
+                    }
+                });
+            });
+
+            document.querySelectorAll('.cc-course-card').forEach(function (card) {
+                const titleEl = card.querySelector('.cc-course-title');
+                if (titleEl && titleEl.textContent.trim() === 'Basic Rock Climbing') {
+                    card.classList.add('checked');
+                } else {
+                    card.classList.remove('checked');
+                }
+            });
+
+            const payAmtEl = document.getElementById("modalPayAmount");
+            if (payAmtEl) {
+                payAmtEl.value = "2000";
+                payAmtEl.style.borderColor = '';
+                payAmtEl.style.color = '#4ade80';
+            }
+            const payErrEl = document.getElementById("modalPayAmountError");
+            if (payErrEl) payErrEl.style.display = "none";
+
+            const txnEl = document.getElementById("modalPayTxnRef");
+            if (txnEl) txnEl.value = "";
+            const remEl = document.getElementById("modalPayRemarks");
+            if (remEl) remEl.value = "";
+            const modeEl = document.getElementById("modalPayMode");
+            if (modeEl) modeEl.value = "UPI";
+
+            window.syncSelectedCourseCardToBatchDropdown();
+        };
+
+        window.openQrModal = function () {
+            const modal = document.getElementById('qrModal');
+            if (modal) modal.style.display = 'flex';
+        };
+
+        window.copyUpiIdText = function (upiId) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(upiId);
+            }
+        };
+
+        window.copyBankField = function (text, btnEl) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text);
+            }
+            if (btnEl) {
+                const origHtml = btnEl.innerHTML;
+                btnEl.innerHTML = '<i class="fa fa-check"></i> Copied';
+                setTimeout(function () { btnEl.innerHTML = origHtml; }, 1500);
+            }
+        };
+
+        window.launchUpiDeepLink = function (pa, payeeName, appType) {
+            const amtInput = document.getElementById('modalPayAmount');
+            const rawAmt = amtInput ? parseFloat(amtInput.value) : 2000;
+            const amt = (rawAmt && rawAmt >= 2000) ? rawAmt.toFixed(2) : '2000.00';
+            const query = `pa=${pa}&pn=${encodeURIComponent(payeeName)}&am=${amt}&cu=INR&tn=${encodeURIComponent('Climbers Circle Course Fee')}`;
+
+            const ua = navigator.userAgent || '';
+            const isAndroid = /Android/i.test(ua);
+            const isIOS = /iPhone|iPad|iPod/i.test(ua);
+
+            if (isAndroid) {
+                if (appType === 'phonepe') {
+                    window.location.href = `intent://pay?${query}#Intent;scheme=upi;package=com.phonepe.app;end`;
+                    return;
+                } else if (appType === 'gpay') {
+                    window.location.href = `intent://pay?${query}#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end`;
+                    return;
+                }
+            } else if (isIOS) {
+                if (appType === 'phonepe') {
+                    window.location.href = `phonepe://pay?${query}`;
+                    return;
+                } else if (appType === 'gpay') {
+                    window.location.href = `gpay://upi/pay?${query}`;
+                    return;
+                }
+            }
+
+            window.location.href = `upi://pay?${query}`;
+        };
+
+        window.openUpiApp = function (appType) {
+            const modeEl = document.getElementById('modalPayMode');
+            if (modeEl) modeEl.value = 'UPI';
+            const recEl = document.getElementById('modalPayReceiver');
+            if (recEl) {
+                for (let i = 0; i < recEl.options.length; i++) {
+                    if (/dipto|dipta/i.test(recEl.options[i].text) || recEl.options[i].value === '1') {
+                        recEl.selectedIndex = i;
+                        break;
+                    }
+                }
+            }
+            window.launchUpiDeepLink('bhandarydipta-2@okicici', 'Dipta Bhandary', appType);
+        };
+
+        window.openBankTransferUpiApp = function (appType) {
+            const modeEl = document.getElementById('modalPayMode');
+            if (modeEl) modeEl.value = 'BANK_TRANSFER';
+            const recEl = document.getElementById('modalPayReceiver');
+            if (recEl) {
+                for (let i = 0; i < recEl.options.length; i++) {
+                    if (/bank|climber/i.test(recEl.options[i].text) || recEl.options[i].value === '2') {
+                        recEl.selectedIndex = i;
+                        break;
+                    }
+                }
+            }
+            // NPCI standard UPI Bank Account + IFSC VPA format: <AccountNumber>@<IFSC>.ifsc.npci
+            window.launchUpiDeepLink('0093000109098326@PUNB0009300.ifsc.npci', 'CLIMBERS CIRCLE', appType);
+        };
+
+        window.closeCoursePaymentModal = function () {
+            const modal = document.getElementById('coursePaymentModal');
+            if (modal) modal.style.display = 'none';
+        };
+
+        window.autoCalcAgeFromDob = function (dobVal) {
+            if (!dobVal) return;
+            const dob = new Date(dobVal);
+            if (isNaN(dob.getTime())) return;
+            const today = new Date();
+            let age = today.getFullYear() - dob.getFullYear();
+            const m = today.getMonth() - dob.getMonth();
+            if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
+                age--;
+            }
+            if (age > 0 && age < 120) {
+                const ageInput = document.getElementById('fullRegAge');
+                if (ageInput) ageInput.value = age;
+            }
+        };
+
+        window.setFoodHabit = function (el, val) {
+            const parent = el.parentElement;
+            parent.querySelectorAll('.cc-toggle-pill').forEach(function (p) { p.classList.remove('active'); });
+            el.classList.add('active');
+            document.getElementById('foodHabitVal').value = val;
+        };
+
+        window.setCampingExp = function (el, val) {
+            const parent = el.parentElement;
+            parent.querySelectorAll('.cc-toggle-pill').forEach(function (p) { p.classList.remove('active'); });
+            el.classList.add('active');
+            document.getElementById('campingExpVal').value = val;
+        };
+
+        window.toggleCourseCheck = function (el) {
+            document.querySelectorAll('.cc-course-card').forEach(function (c) { c.classList.remove('checked'); });
+            el.classList.add('checked');
+            window.syncSelectedCourseCardToBatchDropdown();
+        };
+
+        window.matchCourseTitleToBatchId = function (courseTitle) {
+            if (!publicCourseBatches || publicCourseBatches.length === 0) return "";
+            const t = (courseTitle || "").toUpperCase();
+            for (let i = 0; i < publicCourseBatches.length; i++) {
+                const b = publicCourseBatches[i];
+                const bName = (b.courseName || b.CourseName || "").toUpperCase();
+                const bCode = (b.courseCode || b.CourseCode || "").toUpperCase();
+                if ((t.includes("ROCK") || t.includes("BASIC")) && (bName.includes("BASIC") || bCode.includes("BASIC"))) return b.courseBatchId || b.CourseBatchId;
+                if (t.includes("CAMP") && (bName.includes("CAMP") || bCode.includes("CAMP"))) return b.courseBatchId || b.CourseBatchId;
+                if ((t.includes("TREK") || t.includes("SENIOR")) && (bName.includes("TREK") || bCode.includes("TREK"))) return b.courseBatchId || b.CourseBatchId;
+                if ((t.includes("PRACTICE") || t.includes("ROPE")) && (bName.includes("PRACTICE") || bCode.includes("PRACTICE"))) return b.courseBatchId || b.CourseBatchId;
+            }
+            return publicCourseBatches[0].courseBatchId || publicCourseBatches[0].CourseBatchId || "";
+        };
+
+        window.syncSelectedCourseCardToBatchDropdown = function () {
+            const checkedCard = document.querySelector('.cc-course-card.checked .cc-course-title');
+            const selectedTitle = checkedCard ? checkedCard.textContent.trim() : "Basic Rock Climbing";
+            const matchedId = window.matchCourseTitleToBatchId(selectedTitle);
+            const batchSelect = document.getElementById('modalCourseBatchId');
+            if (batchSelect && matchedId) {
+                batchSelect.value = matchedId;
+            }
+        };
+
+        window.loadPublicRegistrationMeta = function () {
+            if (!document.getElementById('modalCourseBatchId')) return;
+            fetch('/Home/GetPublicCourseRegistrationMeta')
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (!data) return;
+                    publicCourseBatches = data.batches || [];
+                    publicPaymentReceivers = data.receivers || [];
+
+                    const batchSelect = document.getElementById('modalCourseBatchId');
+                    if (batchSelect && publicCourseBatches.length > 0) {
+                        batchSelect.innerHTML = '';
+                        publicCourseBatches.forEach(function (b) {
+                            const id = b.courseBatchId || b.CourseBatchId;
+                            const name = b.courseName || b.CourseName || 'Course';
+                            const yr = b.courseYear || b.CourseYear || '';
+                            const fee = b.totalCourseFee || b.TotalCourseFee || 4000;
+                            const opt = document.createElement('option');
+                            opt.value = id;
+                            opt.textContent = `${name} (${yr}) - Fee: ₹${fee}`;
+                            opt.setAttribute('data-fee', fee);
+                            batchSelect.appendChild(opt);
+                        });
+                        window.syncSelectedCourseCardToBatchDropdown();
+                    }
+
+                    const recSelect = document.getElementById('modalPayReceiver');
+                    if (recSelect && publicPaymentReceivers.length > 0) {
+                        recSelect.innerHTML = '';
+                        publicPaymentReceivers.forEach(function (r) {
+                            const id = r.courseAccountantId || r.CourseAccountantId;
+                            const name = r.name || r.Name || '';
+                            const opt = document.createElement('option');
+                            opt.value = id;
+                            opt.textContent = name;
+                            recSelect.appendChild(opt);
+                        });
+                    }
+                })
+                .catch(function (err) { console.warn('Could not load registration meta:', err); });
+        };
+
+        window.prepareAndPrintRegistration = function (useLastSubmittedSnapshot) {
+            const getVal = function (id) { return (document.getElementById(id) ? document.getElementById(id).value.trim() : ''); };
+            const currentName = getVal("fullRegName");
+            const snap = (useLastSubmittedSnapshot && lastSubmittedPrintSnapshot)
+                ? lastSubmittedPrintSnapshot
+                : (!currentName && lastSubmittedPrintSnapshot ? lastSubmittedPrintSnapshot : window.captureFormSnapshot());
+
+            const setInput = function (id, val) {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.value = val || '';
+                    el.setAttribute('value', val || '');
+                }
+            };
+
+            setInput("pName", snap.Name);
+            setInput("pParent", snap.Parent);
+            setInput("pAddress1", snap.Address1);
+            setInput("pAddress2", snap.Address2);
+            setInput("pPhone", snap.Phone);
+            setInput("pGuardianPhone", snap.GuardianPhone);
+            setInput("pGender", snap.Gender);
+            setInput("pDob", snap.Dob);
+            setInput("pAge", snap.Age);
+            setInput("pBlood", snap.Blood);
+            setInput("pProfession", snap.Profession);
+            setInput("pEmail", snap.Email);
+            setInput("pLanguage", snap.Language);
+            setInput("pWeight", snap.Weight);
+            setInput("pHeightFt", snap.HeightFt);
+            setInput("pHeightIn", snap.HeightIn);
+            setInput("pProblem", snap.Problem);
+
+            const paidAmt = parseFloat(snap.PaidAmount) || 2000;
+            const totFee = parseFloat(snap.TotalFee) || 4000;
+            const balAmt = Math.max(0, totFee - paidAmt);
+            setInput("pAdvancePaid", `${paidAmt}/-`);
+            setInput("pBalanceDue", `${balAmt}/-`);
+
+            if (document.getElementById("pPlace")) document.getElementById("pPlace").textContent = snap.Place || "Kolkata";
+            if (document.getElementById("pDeclName")) document.getElementById("pDeclName").textContent = snap.Name || "";
+
+            const foodVal = snap.FoodVal || 'Veg';
+            document.querySelectorAll('.p-food-toggle').forEach(function (el) {
+                el.classList.toggle('selected', el.getAttribute('data-val') === foodVal);
+            });
+
+            const expVal = snap.ExpVal || 'No';
+            document.querySelectorAll('.p-exp-toggle').forEach(function (el) {
+                el.classList.toggle('selected', el.getAttribute('data-val') === expVal);
+            });
+
+            const selectedTitles = snap.SelectedTitles || [];
+            document.querySelectorAll('.p-course-opt').forEach(function (el) {
+                const cName = el.getAttribute('data-course');
+                const box = el.querySelector('.course-check-box');
+                if (box) {
+                    box.classList.toggle('checked', selectedTitles.includes(cName));
+                }
+            });
+
+            if (document.getElementById("pEmergName")) document.getElementById("pEmergName").textContent = snap.EmergName || "";
+            if (document.getElementById("pEmergRel")) document.getElementById("pEmergRel").textContent = snap.EmergRel || "";
+            if (document.getElementById("pEmergPhone")) document.getElementById("pEmergPhone").textContent = snap.EmergPhone || "";
+            if (document.getElementById("pEmergAddr")) document.getElementById("pEmergAddr").textContent = snap.EmergAddr || "";
+
+            setTimeout(function () {
+                window.print();
+            }, 300);
+        };
+
+        window.confirmAndSubmitCourseEnrollment = function () {
+            const getVal = function (id) { return (document.getElementById(id) ? document.getElementById(id).value.trim() : ''); };
+
+            const batchId = parseInt(getVal("modalCourseBatchId")) || 0;
+            const payAmount = parseFloat(getVal("modalPayAmount")) || 0;
+            const payMode = getVal("modalPayMode") || "UPI";
+            const payReceiverSelect = document.getElementById("modalPayReceiver");
+            const payReceiver = payReceiverSelect ? payReceiverSelect.value : "1";
+            const payReceiverName = (payReceiverSelect && payReceiverSelect.selectedIndex >= 0)
+                ? payReceiverSelect.options[payReceiverSelect.selectedIndex].text
+                : "Dipto";
+            const payTxnRef = getVal("modalPayTxnRef");
+            const payRemarks = getVal("modalPayRemarks");
+
+            const payAmtInput = document.getElementById("modalPayAmount");
+            if (payAmount < 2000) {
+                if (payAmtInput) window.validateModalAdvancePayment(payAmtInput);
+                const minAdvMsg = "Minimum advance payment for registration is ₹2,000/- (Non-refundable). Registration is not allowed for advance payments below ₹2,000.";
+                if (typeof Swal !== "undefined") {
+                    Swal.fire({
+                        title: 'Minimum Advance ₹2,000 Required',
+                        html: `<div style="font-size:14.5px; line-height:1.6;">Our minimum advance amount is <b>₹2,000/-</b> (non-refundable).<br/>Please pay at least <b>₹2,000/-</b> to complete your course registration.</div>`,
+                        icon: 'warning',
+                        confirmButtonColor: '#b08b45'
+                    });
+                } else {
+                    alert(minAdvMsg);
+                }
+                return;
+            }
+
+            if (payMode !== "CASH" && !payTxnRef) {
+                if (typeof Swal !== "undefined") {
+                    Swal.fire({ title: 'Transaction Reference Required', text: 'Please enter your UPI Transaction ID / UTR / Reference Number.', icon: 'warning', confirmButtonColor: '#b08b45' });
+                } else {
+                    alert('Please enter your Transaction Reference / UTR Number.');
+                }
+                return;
+            }
+
+            const checkedCard = document.querySelector('.cc-course-card.checked .cc-course-title');
+            const selectedCourseTitle = checkedCard ? checkedCard.textContent.trim() : "Basic Rock Climbing";
+
+            const payload = {
+                ClubActivityId: parseInt(getVal("fullRegActivityId")) || 0,
+                CourseBatchId: batchId,
+                SelectedCourseName: selectedCourseTitle,
+
+                FullName: getVal("fullRegName"),
+                FatherMotherName: getVal("fullRegParentName"),
+                Address1: getVal("fullRegAddress1"),
+                Address2: getVal("fullRegAddress2"),
+                Place: getVal("fullRegPlace") || "Kolkata",
+                Phone: getVal("fullRegPhone"),
+                GuardianPhone: getVal("fullRegGuardianPhone"),
+                Gender: getVal("fullRegGender") || "MALE",
+                DateOfBirth: getVal("fullRegDob") || null,
+                Age: parseInt(getVal("fullRegAge")) || null,
+                BloodGroup: getVal("fullRegBloodGroup"),
+                Profession: getVal("fullRegProfession"),
+                Email: getVal("fullRegEmail"),
+                MotherTongue: getVal("fullRegLanguage"),
+                FoodHabit: getVal("foodHabitVal") || "Veg",
+                Weight: getVal("fullRegWeight"),
+                HeightFt: parseInt(getVal("fullRegHeightFt")) || null,
+                HeightIn: parseInt(getVal("fullRegHeightIn")) || null,
+                PreferableJourneyTime: getVal("fullRegJourneyTime"),
+                PhysicalProblem: getVal("fullRegPhysicalProblem"),
+                PreviousCampingExperience: getVal("campingExpVal") || "No",
+                ReferencePerson: getVal("fullRegReferencePerson") || "Online Registration",
+
+                EmergencyContactName: getVal("fullRegEmergName"),
+                EmergencyRelationship: getVal("fullRegEmergRelation"),
+                EmergencyPhone: getVal("fullRegEmergPhone"),
+                EmergencyAddress: getVal("fullRegEmergAddress"),
+
+                PaymentAmount: payAmount,
+                PaymentMode: payMode,
+                PaymentReceiver: payReceiver,
+                PaymentReceiverName: payReceiverName,
+                TransactionReference: payTxnRef,
+                PaymentRemarks: payRemarks,
+
+                ReportingDateText: reportingDateStr,
+                ReturnDateText: returnDateStr
+            };
+
+            const btn = document.getElementById("btnConfirmPaymentAndEnroll");
+            const origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = "<i class='fa fa-spinner fa-spin'></i> Processing Enrollment...";
+
+            fetch('/Home/SubmitOnlineCourseEnrollment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+
+                if (res && res.success) {
+                    lastSubmittedPrintSnapshot = window.captureFormSnapshot({
+                        PaidAmount: payAmount,
+                        TotalFee: res.totalCourseFee || defaultNumFee
+                    });
+
+                    window.resetFullCourseRegistrationForm();
+                    window.closeCoursePaymentModal();
+
+                    const regNo = res.registrationNumber || 'REG-CONFIRMED';
+                    const cName = res.courseName || selectedCourseTitle;
+                    const emailNote = res.emailSent
+                        ? `<div style="margin-top:10px; color:#16a34a; font-weight:600;"><i class="fa fa-envelope"></i> An official confirmation email has been sent to <b>${payload.Email}</b>.</div>`
+                        : `<div style="margin-top:10px; color:#64748b; font-size:13px;"><i class="fa fa-info-circle"></i> Please save your Registration Number and print your form for reporting.</div>`;
+
+                    if (typeof Swal !== "undefined") {
+                        Swal.fire({
+                            title: 'Enrollment Confirmed!',
+                            html: `
+                                <div style="text-align:left; font-size:14px; line-height:1.6;">
+                                    <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:12px 14px; margin-bottom:12px; text-align:center;">
+                                        <div style="font-size:11.5px; color:#15803d; text-transform:uppercase; font-weight:700;">Registration Number</div>
+                                        <div style="font-size:22px; font-weight:800; color:#166534;">${regNo}</div>
+                                        <span style="display:inline-block; background:#16a34a; color:#fff; font-size:11px; font-weight:700; padding:2px 10px; border-radius:12px; margin-top:4px;">${res.status || 'CONFIRMED'}</span>
+                                    </div>
+                                    <div><b>Participant:</b> ${payload.FullName}</div>
+                                    <div><b>Course:</b> ${cName} (${res.courseYear || new Date().getFullYear()})</div>
+                                    <div><b>Amount Paid:</b> ₹${payAmount.toFixed(2)} (${payMode}${payTxnRef ? ' - Ref: ' + payTxnRef : ''})</div>
+                                    ${emailNote}
+                                </div>
+                            `,
+                            icon: 'success',
+                            showCancelButton: true,
+                            confirmButtonColor: '#b08b45',
+                            cancelButtonColor: '#334155',
+                            confirmButtonText: '<i class="fa fa-print"></i> Print / Save Form as PDF',
+                            cancelButtonText: 'Done'
+                        }).then(function (result) {
+                            if (result.isConfirmed) {
+                                window.prepareAndPrintRegistration(true);
+                            }
+                        });
+                    } else {
+                        alert(`Enrollment Confirmed! Registration No: ${regNo}`);
+                    }
+                } else {
+                    const errMsg = (res && res.message) ? res.message : 'Could not complete enrollment. Please verify your details.';
+                    if (typeof Swal !== "undefined") {
+                        Swal.fire({ title: 'Enrollment Error', text: errMsg, icon: 'error', confirmButtonColor: '#b08b45' });
+                    } else {
+                        alert(errMsg);
+                    }
+                }
+            })
+            .catch(function () {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+                if (typeof Swal !== "undefined") {
+                    Swal.fire({ title: 'Network Error', text: 'Unable to submit enrollment. Please try again.', icon: 'error', confirmButtonColor: '#b08b45' });
+                } else {
+                    alert('Network error while submitting enrollment.');
+                }
+            });
+        };
+
+        window.loadPublicRegistrationMeta();
+
+        const form = document.getElementById("fullCourseRegistrationForm");
+        if (form) {
+            form.addEventListener("submit", function (e) {
+                e.preventDefault();
+
+                const name = document.getElementById("fullRegName").value.trim();
+                const email = document.getElementById("fullRegEmail").value.trim();
+                const phone = document.getElementById("fullRegPhone").value.trim();
+                const parentName = document.getElementById("fullRegParentName").value.trim();
+                const address1 = document.getElementById("fullRegAddress1").value.trim();
+
+                if (!name || !phone || !email || !parentName || !address1) {
+                    if (typeof Swal !== "undefined") {
+                        Swal.fire({
+                            title: 'Required Fields Missing',
+                            text: 'Please fill in Name, Father/Mother Name, Address, Contact Number, and Email Address.',
+                            icon: 'warning',
+                            confirmButtonColor: '#b08b45'
+                        });
+                    } else {
+                        alert('Please fill in all required fields.');
+                    }
+                    return;
+                }
+
+                const summaryNameEl = document.getElementById("modalSummaryCandidateName");
+                if (summaryNameEl) summaryNameEl.textContent = name;
+
+                window.syncSelectedCourseCardToBatchDropdown();
+
+                const payModal = document.getElementById("coursePaymentModal");
+                if (payModal) {
+                    payModal.style.display = "flex";
+                }
+            });
+        }
+    }
+
+    // =========================================================================
+    // ACTION: onlineregistrationform (Home/OnlineRegistrationForm)
+    // =========================================================================
+    if (action_name === "onlineregistrationform" || document.getElementById("hiddenRedirectUrl")) {
+        const redirectEl = document.getElementById("hiddenRedirectUrl");
+        if (redirectEl && redirectEl.value) {
+            window.location.replace(redirectEl.value);
+        }
+    }
 });

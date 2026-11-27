@@ -74,8 +74,17 @@ $(document).ready(function () {
             }
         });
 
-        const testimonials = (window.dbAboutPeople && window.dbAboutPeople.length > 0)
-            ? window.dbAboutPeople
+        let parsedAboutPeople = window.dbAboutPeople || [];
+        if ((!parsedAboutPeople || parsedAboutPeople.length === 0) && document.getElementById("dbAboutPeopleJson")) {
+            try {
+                parsedAboutPeople = JSON.parse(document.getElementById("dbAboutPeopleJson").value || "[]");
+            } catch (e) {
+                parsedAboutPeople = [];
+            }
+        }
+
+        const testimonials = (parsedAboutPeople && parsedAboutPeople.length > 0)
+            ? parsedAboutPeople
             : [
             {
                 quote:
