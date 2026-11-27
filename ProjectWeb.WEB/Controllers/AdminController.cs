@@ -16,7 +16,6 @@ using ProjectWeb.Domain.DTO.Gallery;
 using ProjectWeb.Domain.DTO.LoginDto;
 using ProjectWeb.Domain.Model;
 using ProjectWeb.Domain.Utility;
-using ProjectWeb.WEB.Helpers;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 
