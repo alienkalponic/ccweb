@@ -198,6 +198,15 @@ namespace ProjectWeb.Infrastucture.Service
             }, withBearer: true);
         }
 
+        public async Task<T> ResendEnrollmentEmail<T>(long id)
+        {
+            return await _baseService.SendAsync<T>(new APIRequest
+            {
+                ApiType = StaticDetails.ApiType.POST,
+                Url = projectUrl.TrimEnd('/') + "/api/CourseManagement/resend-enrollment-email/" + id
+            }, withBearer: true);
+        }
+
         // ==========================================
         // PAYMENT
         // ==========================================

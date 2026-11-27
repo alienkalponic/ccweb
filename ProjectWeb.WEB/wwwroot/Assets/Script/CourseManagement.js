@@ -1488,6 +1488,10 @@ $(document).ready(function () {
                                 <button type="button" class="btn btn-outline-primary btnEditEnrollment" data-id="${item.CourseEnrollmentId || item.EnrollmentId}" title="Edit Enrollment">
                                     <i class="fa fa-pencil"></i>
                                 </button>
+                                ${!isCancelled && email && email.toString().trim() !== "" && email.toString().trim() !== "-" ? `
+                                <button type="button" class="btn btn-outline-warning btnResendEnrollmentEmail" data-id="${item.CourseEnrollmentId || item.EnrollmentId}" data-name="${escapeHtml(participantName)}" data-email="${escapeHtml(email.toString().trim())}" title="Resend Registration Confirmation Email">
+                                    <i class="fa fa-envelope"></i>
+                                </button>` : ''}
                                 ${isCancelled ? `
                                 <button type="button" class="btn btn-outline-success btnReconfirmEnrollment" data-id="${item.CourseEnrollmentId || item.EnrollmentId}" data-name="${participantName}" data-refund="${item.TotalRefund ?? 0}" data-fee="${totalCourseFee}" data-paid="${totalPaid}" title="Re-Confirm / Activate Enrollment">
                                     <i class="fa fa-check-circle"></i>
@@ -1546,6 +1550,45 @@ $(document).ready(function () {
                 const fee = parseFloat($(this).data("fee")) || 0;
                 const paid = parseFloat($(this).data("paid")) || 0;
                 quickReconfirmEnrollment(id, name, refund, fee, paid);
+            });
+
+            $(".btnResendEnrollmentEmail").off("click").on("click", function () {
+                const id = $(this).data("id");
+                const name = $(this).data("name") || "Participant";
+                const email = ($(this).data("email") || "").toString().trim();
+
+                if (!email) {
+                    toastr.warning(`No email address found for ${name}. Please edit the participant profile and add an email address first.`, "Email Missing");
+                    return;
+                }
+
+                Swal.fire({
+                    title: "Resend Confirmation Email?",
+                    html: `Do you want to resend the official registration confirmation email to <b>${escapeHtml(name)}</b> (<span class="text-primary">${escapeHtml(email)}</span>)?`,
+                    icon: "question",
+                    showCancelButton: true,
+                    confirmButtonColor: "#0d6efd",
+                    cancelButtonColor: "#6c757d",
+                    confirmButtonText: '<i class="fa fa-paper-plane"></i> Yes, Resend Mail'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        showLoader();
+                        $.ajax({
+                            url: `${_BaseURL}/CourseManagement/ResendEnrollmentEmail?id=${id}`,
+                            type: "POST",
+                            dataType: "json",
+                            success: function (res) {
+                                hideLoader();
+                                if (isSuccessResponse(res)) {
+                                    toastr.success(res.Response || `Confirmation email resent to ${email}!`, "Email Sent");
+                                } else {
+                                    toastr.error(getApiErrorMessage(res, "Failed to resend confirmation email."), "Email Error");
+                                }
+                            },
+                            error: handleAjaxError
+                        });
+                    }
+                });
             });
         }
 
@@ -1856,64 +1899,6 @@ $(document).ready(function () {
                             $("#enrollModal").modal("hide");
                             loadEnrollments(currentPage);
                         };
-
-                        // If new enrollment was created with initial payment, ensure database status is CONFIRMED
-                        if (!isEdit && initialAmount > 0) {
-                            let createdId = 0;
-                            const resObj = extractObject(res);
-                            if (typeof resObj === "number" && resObj > 0) {
-                                createdId = resObj;
-                            } else if (resObj) {
-                                createdId = parseInt(resObj.CourseEnrollmentId || resObj.courseEnrollmentId || resObj.EnrollmentId || resObj.enrollmentId || resObj.Id || resObj.id || 0) || 0;
-                            }
-
-                            if (createdId > 0) {
-                                dto.CourseEnrollmentId = createdId;
-                                dto.EnrollmentId = createdId;
-                                dto.Id = createdId;
-                                dto.EnrollmentStatus = "CONFIRMED";
-                                $.ajax({
-                                    url: _BaseURL + "/CourseManagement/UpdateEnrollment",
-                                    type: "POST",
-                                    contentType: "application/json",
-                                    data: JSON.stringify(dto),
-                                    complete: afterSaveDone
-                                });
-                                return;
-                            } else {
-                                // Lookup newly created enrollment by phone to confirm it
-                                $.ajax({
-                                    url: `${_BaseURL}/CourseManagement/GetAllEnrollment?search=${encodeURIComponent(phone)}&pageSize=5`,
-                                    type: "GET",
-                                    dataType: "json",
-                                    success: function (lookupRes) {
-                                        const lookupData = extractObject(lookupRes);
-                                        const list = Array.isArray(lookupData) ? lookupData : (lookupData?.Items || lookupData?.items || lookupData?.List || lookupData?.list || []);
-                                        if (list && list.length > 0) {
-                                            const match = list.find(item => (item.Phone || item.PhoneNumber || "").trim() === phone.trim()) || list[0];
-                                            const foundId = match.CourseEnrollmentId || match.EnrollmentId || match.Id;
-                                            if (foundId > 0 && (match.EnrollmentStatus || "").toUpperCase() !== "CONFIRMED") {
-                                                dto.CourseEnrollmentId = foundId;
-                                                dto.EnrollmentId = foundId;
-                                                dto.Id = foundId;
-                                                dto.EnrollmentStatus = "CONFIRMED";
-                                                $.ajax({
-                                                    url: _BaseURL + "/CourseManagement/UpdateEnrollment",
-                                                    type: "POST",
-                                                    contentType: "application/json",
-                                                    data: JSON.stringify(dto),
-                                                    complete: afterSaveDone
-                                                });
-                                                return;
-                                            }
-                                        }
-                                        afterSaveDone();
-                                    },
-                                    error: afterSaveDone
-                                });
-                                return;
-                            }
-                        }
 
                         afterSaveDone();
                     } else {

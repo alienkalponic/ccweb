@@ -1111,6 +1111,23 @@
         margin: 0 !important;
         padding: 0 !important;
         color: #000000 !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+    }
+
+    body.swal2-shown,
+    html.swal2-shown,
+    body.swal2-height-auto,
+    html.swal2-height-auto {
+        height: auto !important;
+        overflow: visible !important;
+        padding-right: 0 !important;
+    }
+
+    body.swal2-shown > [aria-hidden="true"] {
+        display: block !important;
+        visibility: visible !important;
     }
     
     header.activity-hero,
@@ -1120,31 +1137,45 @@
     .registration-section,
     .cc-registration-full,
     .top-action-bar,
+    #coursePaymentModal,
+    #qrModal,
+    .swal2-container,
     nav, footer, .navbar, .global-loader-overlay {
         display: none !important;
     }
     
     .container-limit, main, .container-fluied {
+        display: block !important;
+        visibility: visible !important;
         max-width: 100% !important;
         margin: 0 !important;
         padding: 0 !important;
         width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
     }
     
     .cc-print-document {
         display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
         width: 100% !important;
         margin: 0 !important;
         padding: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
     }
 
     .cc-print-document .page-container {
+        display: block !important;
+        visibility: visible !important;
         margin: 0 auto !important;
         padding: 10mm 15mm !important;
         width: 100% !important;
         max-width: none !important;
         min-height: auto !important;
         box-shadow: none !important;
+        background: #ffffff !important;
     }
 
     .cc-print-document .page-container.page-break,

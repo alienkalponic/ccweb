@@ -16,9 +16,6 @@ using ProjectWeb.Domain.Model;
 using ProjectWeb.Domain.Utility;
 using ProjectWeb.WEB.Models;
 using System.Diagnostics;
-using System.Net;
-using System.Net.Mail;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace ProjectWeb.WEB.Controllers
@@ -443,7 +440,15 @@ namespace ProjectWeb.WEB.Controllers
                 }
 
                 decimal paidAmount = req.PaymentAmount ?? 0m;
-                string enrollStatus = paidAmount > 0 ? "CONFIRMED" : "REGISTERED";
+                if (paidAmount < 2000m)
+                {
+                    return Json(new
+                    {
+                        success = false,
+                        message = "Minimum advance payment for course registration is ₹2,000/- (non-refundable). Registration is not allowed below ₹2,000."
+                    });
+                }
+                string enrollStatus = "CONFIRMED";
 
                 var createDto = new CreateEnrollmentDto
                 {
@@ -474,7 +479,9 @@ namespace ProjectWeb.WEB.Controllers
                     PaymentReceiver = !string.IsNullOrWhiteSpace(req.PaymentReceiver) ? req.PaymentReceiver.Trim() : "1",
                     TransactionReference = (req.TransactionReference ?? "").Trim(),
                     PaymentDate = payDate,
-                    PaymentRemarks = !string.IsNullOrWhiteSpace(req.PaymentRemarks) ? req.PaymentRemarks.Trim() : "Online Registration Payment"
+                    PaymentRemarks = !string.IsNullOrWhiteSpace(req.PaymentRemarks) ? req.PaymentRemarks.Trim() : "Online Registration Payment",
+                    ReportingDateText = req.ReportingDateText,
+                    ReturnDateText = req.ReturnDateText
                 };
 
                 // 3. Call CourseManagement.CreateEnrollment API (same flow as New Participant Enrollment)
@@ -509,35 +516,6 @@ namespace ProjectWeb.WEB.Controllers
                             newEnrollmentId = (long?)(jObj["enrollmentid"] ?? jObj["EnrollmentId"] ?? jObj["CourseEnrollmentId"]) ?? 0;
                         }
                     }
-
-                    if (newEnrollmentId > 0 && paidAmount > 0)
-                    {
-                        var updateDto = new UpdateEnrollmentDto
-                        {
-                            CourseEnrollmentId = newEnrollmentId,
-                            CourseBatchId = createDto.CourseBatchId,
-                            Name = createDto.Name,
-                            Phone = createDto.Phone,
-                            Email = createDto.Email,
-                            Gender = createDto.Gender,
-                            DateOfBirth = createDto.DateOfBirth,
-                            FatherOrMotherName = createDto.FatherOrMotherName,
-                            Address = createDto.Address,
-                            Profession = createDto.Profession,
-                            MotherTongue = createDto.MotherTongue,
-                            BloodGroup = createDto.BloodGroup,
-                            FoodHabit = createDto.FoodHabit,
-                            Height = createDto.Height,
-                            Weight = createDto.Weight,
-                            PhysicalProblem = createDto.PhysicalProblem,
-                            EnrollmentStatus = "CONFIRMED",
-                            FormSubmitted = true,
-                            Remarks = createDto.Remarks,
-                            ReferencePerson = createDto.ReferencePerson,
-                            RegistrationDate = createDto.RegistrationDate
-                        };
-                        await _unitOfWork.CourseManagement.UpdateEnrollment<APIResponse>(updateDto);
-                    }
                 }
                 catch (Exception ex)
                 {
@@ -566,20 +544,8 @@ namespace ProjectWeb.WEB.Controllers
                     _logger.LogWarning(ex, "[SubmitOnlineCourseEnrollment] Optional CreateActivityInterest log failed");
                 }
 
-                // 6. Send Official Confirmation Email to Participant
-                bool emailSent = false;
-                string emailStatusMessage = "";
-                if (!string.IsNullOrWhiteSpace(createDto.Email))
-                {
-                    (emailSent, emailStatusMessage) = await SendRegistrationConfirmationEmailAsync(
-                        req,
-                        createDto,
-                        regNumber,
-                        resolvedCourseName,
-                        resolvedCourseYear,
-                        resolvedCourseFee,
-                        receiverDisplayName);
-                }
+                // Confirmation Email is automatically triggered by the API (CreateEnrollment -> EmailService.SendEmailAsync)
+                bool emailSent = !string.IsNullOrWhiteSpace(createDto.Email);
 
                 return Json(new
                 {
@@ -593,7 +559,6 @@ namespace ProjectWeb.WEB.Controllers
                     dueAmount = Math.Max(0, resolvedCourseFee - paidAmount),
                     status = enrollStatus,
                     emailSent = emailSent,
-                    emailStatusMessage = emailStatusMessage,
                     message = $"Registration successful! Your Registration No is {regNumber}."
                 });
             }
@@ -606,287 +571,6 @@ namespace ProjectWeb.WEB.Controllers
                     message = "An error occurred while submitting your registration: " + ex.Message
                 });
             }
-        }
-
-        private async Task<(bool Sent, string StatusMessage)> SendRegistrationConfirmationEmailAsync(
-            OnlineCourseRegistrationRequestDto req,
-            CreateEnrollmentDto dto,
-            string regNumber,
-            string courseName,
-            int courseYear,
-            decimal totalCourseFee,
-            string receiverDisplayName)
-        {
-            try
-            {
-                var emailSection = _configuration.GetSection("EmailSettings");
-                string smtpServer = emailSection["SmtpServer"] ?? "smtp.gmail.com";
-                int smtpPort = int.TryParse(emailSection["SmtpPort"], out int p) ? p : 587;
-                bool enableSsl = !bool.TryParse(emailSection["EnableSsl"], out bool ssl) || ssl;
-                string senderName = emailSection["SenderName"] ?? "Climbers' Circle";
-                string senderEmail = emailSection["SenderEmail"] ?? "climberscircle@gmail.com";
-                string officialReplyTo = emailSection["OfficialReplyTo"] ?? "support@climberscircle.org";
-                string username = emailSection["Username"] ?? senderEmail;
-                string password = emailSection["Password"] ?? "";
-
-                if (string.IsNullOrWhiteSpace(password))
-                {
-                    _logger.LogWarning("[ConfirmationEmail] EmailSettings:Password is not configured in appsettings.json. Skipping SMTP send for {Email}.", dto.Email);
-                    return (false, "SMTP password not configured in appsettings.json (EmailSettings:Password).");
-                }
-
-                string subject = $"[Climbers' Circle] Registration Confirmed ({regNumber}) - {courseName} {courseYear}";
-                string htmlBody = BuildRegistrationConfirmationEmailHtml(
-                    req,
-                    dto,
-                    regNumber,
-                    courseName,
-                    courseYear,
-                    totalCourseFee,
-                    receiverDisplayName);
-
-                using var mail = new MailMessage
-                {
-                    From = new MailAddress(senderEmail, senderName),
-                    Subject = subject,
-                    Body = htmlBody,
-                    IsBodyHtml = true,
-                    BodyEncoding = Encoding.UTF8,
-                    SubjectEncoding = Encoding.UTF8
-                };
-                mail.To.Add(new MailAddress(dto.Email, dto.Name));
-
-                if (!string.IsNullOrWhiteSpace(officialReplyTo))
-                {
-                    try { mail.ReplyToList.Add(new MailAddress(officialReplyTo, senderName)); } catch { }
-                }
-
-                using var smtp = new SmtpClient(smtpServer, smtpPort)
-                {
-                    Credentials = new NetworkCredential(username, password),
-                    EnableSsl = enableSsl,
-                    DeliveryMethod = SmtpDeliveryMethod.Network,
-                    Timeout = 20000
-                };
-
-                await smtp.SendMailAsync(mail);
-                _logger.LogInformation("[ConfirmationEmail] Confirmation email sent successfully to {Email} for {RegNo}", dto.Email, regNumber);
-                return (true, "Confirmation email sent successfully.");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "[ConfirmationEmail] Failed to send confirmation email to {Email}", dto.Email);
-                return (false, ex.Message);
-            }
-        }
-
-        private string BuildRegistrationConfirmationEmailHtml(
-            OnlineCourseRegistrationRequestDto req,
-            CreateEnrollmentDto dto,
-            string regNumber,
-            string courseName,
-            int courseYear,
-            decimal totalCourseFee,
-            string receiverDisplayName)
-        {
-            decimal paid = dto.PaymentAmount ?? 0m;
-            decimal due = Math.Max(0m, totalCourseFee - paid);
-            string statusColor = dto.EnrollmentStatus == "CONFIRMED" ? "#16a34a" : "#d97706";
-            string heightDisplay = (req.HeightFt.HasValue && req.HeightFt.Value > 0)
-                ? $"{req.HeightFt} ft {req.HeightIn ?? 0} in ({dto.Height} cm)"
-                : (!string.IsNullOrWhiteSpace(dto.Height) ? $"{dto.Height} cm" : "N/A");
-            string weightDisplay = !string.IsNullOrWhiteSpace(dto.Weight) ? $"{dto.Weight} Kg" : "N/A";
-            string dobDisplay = dto.DateOfBirth.HasValue ? dto.DateOfBirth.Value.ToString("dd MMM yyyy") : "N/A";
-            string payDateDisplay = (dto.PaymentDate ?? DateTime.Now).ToString("dd MMM yyyy");
-            string reportingText = !string.IsNullOrWhiteSpace(req.ReportingDateText) ? req.ReportingDateText : $"27th December {courseYear}";
-            string returnText = !string.IsNullOrWhiteSpace(req.ReturnDateText) ? req.ReturnDateText : $"1st January {courseYear + 1}";
-
-            return $@"
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset=""utf-8"" />
-    <meta name=""viewport"" content=""width=device-width, initial-scale=1.0"" />
-    <title>Course Registration Confirmation - Climbers' Circle</title>
-</head>
-<body style=""margin:0; padding:0; background-color:#f1f5f9; font-family:'Segoe UI', Roboto, Arial, sans-serif; color:#1e293b;"">
-    <table width=""100%"" cellpadding=""0"" cellspacing=""0"" style=""background-color:#f1f5f9; padding:28px 12px;"">
-        <tr>
-            <td align=""center"">
-                <table width=""680"" cellpadding=""0"" cellspacing=""0"" style=""max-width:680px; width:100%; background-color:#ffffff; border-radius:14px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,0.08); border:1px solid #e2e8f0;"">
-                    
-                    <!-- HEADER -->
-                    <tr>
-                        <td style=""background:linear-gradient(135deg, #111318 0%, #1f2430 100%); padding:28px 32px; border-bottom:4px solid #b08b45; text-align:center;"">
-                            <div style=""display:inline-block; background:rgba(176,139,69,0.18); border:1px solid #b08b45; color:#e2c178; font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; padding:5px 14px; border-radius:20px; margin-bottom:10px;"">
-                                Official Course Registration Confirmation
-                            </div>
-                            <h1 style=""margin:0; color:#ffffff; font-size:26px; font-weight:800; letter-spacing:0.8px; text-transform:uppercase;"">
-                                CLIMBERS' CIRCLE
-                            </h1>
-                            <p style=""margin:6px 0 0 0; color:#cbd5e1; font-size:13px;"">
-                                1923 Chattra Samity, Raja Subodh Mullick Square, Kolkata - 700013
-                            </p>
-                            <p style=""margin:4px 0 0 0; color:#b08b45; font-size:12.5px; font-weight:600;"">
-                                support@climberscircle.org &nbsp;|&nbsp; www.climberscircle.org
-                            </p>
-                        </td>
-                    </tr>
-
-                    <!-- GREETING & STATUS BAR -->
-                    <tr>
-                        <td style=""padding:28px 32px 16px 32px;"">
-                            <table width=""100%"" cellpadding=""0"" cellspacing=""0"" style=""background-color:#f8fafc; border:1px solid #e2e8f0; border-left:5px solid {statusColor}; border-radius:8px; padding:16px 20px; margin-bottom:20px;"">
-                                <tr>
-                                    <td>
-                                        <div style=""font-size:12px; color:#64748b; text-transform:uppercase; font-weight:700; letter-spacing:0.5px;"">Registration Number</div>
-                                        <div style=""font-size:20px; font-weight:800; color:#0f172a; margin-top:2px;"">{WebUtility.HtmlEncode(regNumber)}</div>
-                                    </td>
-                                    <td align=""right"">
-                                        <span style=""display:inline-block; background-color:{statusColor}; color:#ffffff; font-size:12px; font-weight:700; padding:6px 14px; border-radius:20px; letter-spacing:0.6px; text-transform:uppercase;"">
-                                            {WebUtility.HtmlEncode(dto.EnrollmentStatus)}
-                                        </span>
-                                        <div style=""font-size:12px; color:#64748b; margin-top:6px;"">Date: {DateTime.Now:dd MMM yyyy}</div>
-                                    </td>
-                                </tr>
-                            </table>
-
-                            <p style=""margin:0 0 10px 0; font-size:15px; color:#1e293b;"">
-                                Dear <strong>{WebUtility.HtmlEncode(dto.Name)}</strong>,
-                            </p>
-                            <p style=""margin:0; font-size:14px; line-height:1.6; color:#475569;"">
-                                Congratulations! Your online application for the <strong>{WebUtility.HtmlEncode(courseName)} ({courseYear})</strong> training course at <strong>Climbers' Circle</strong> has been successfully received and enrolled. Please find your official enrollment &amp; payment receipt below.
-                            </p>
-                        </td>
-                    </tr>
-
-                    <!-- COURSE & CANDIDATE DETAILS -->
-                    <tr>
-                        <td style=""padding:8px 32px 20px 32px;"">
-                            <h3 style=""margin:0 0 12px 0; font-size:14px; font-weight:700; color:#a01c2b; text-transform:uppercase; letter-spacing:0.6px; border-bottom:2px solid #f1f5f9; padding-bottom:8px;"">
-                                1. Candidate &amp; Course Information
-                            </h3>
-                            <table width=""100%"" cellpadding=""7"" cellspacing=""0"" style=""font-size:13.5px; border-collapse:collapse;"">
-                                <tr style=""background-color:#f8fafc;"">
-                                    <td width=""36%"" style=""color:#64748b; font-weight:600; border-bottom:1px solid #f1f5f9;"">Course Applied For</td>
-                                    <td style=""color:#0f172a; font-weight:700; border-bottom:1px solid #f1f5f9;"">{WebUtility.HtmlEncode(courseName)} ({courseYear})</td>
-                                </tr>
-                                <tr>
-                                    <td style=""color:#64748b; font-weight:600; border-bottom:1px solid #f1f5f9;"">Participant Name</td>
-                                    <td style=""color:#0f172a; font-weight:700; border-bottom:1px solid #f1f5f9;"">{WebUtility.HtmlEncode(dto.Name)}</td>
-                                </tr>
-                                <tr style=""background-color:#f8fafc;"">
-                                    <td style=""color:#64748b; font-weight:600; border-bottom:1px solid #f1f5f9;"">Father's / Mother's Name</td>
-                                    <td style=""color:#0f172a; border-bottom:1px solid #f1f5f9;"">{WebUtility.HtmlEncode(dto.FatherOrMotherName)}</td>
-                                </tr>
-                                <tr>
-                                    <td style=""color:#64748b; font-weight:600; border-bottom:1px solid #f1f5f9;"">Contact Number</td>
-                                    <td style=""color:#0f172a; border-bottom:1px solid #f1f5f9;"">{WebUtility.HtmlEncode(dto.Phone)} (Guardian: {WebUtility.HtmlEncode(req.GuardianPhone ?? "N/A")})</td>
-                                </tr>
-                                <tr style=""background-color:#f8fafc;"">
-                                    <td style=""color:#64748b; font-weight:600; border-bottom:1px solid #f1f5f9;"">Email Address</td>
-                                    <td style=""color:#0f172a; border-bottom:1px solid #f1f5f9;"">{WebUtility.HtmlEncode(dto.Email)}</td>
-                                </tr>
-                                <tr>
-                                    <td style=""color:#64748b; font-weight:600; border-bottom:1px solid #f1f5f9;"">Gender &amp; Date of Birth</td>
-                                    <td style=""color:#0f172a; border-bottom:1px solid #f1f5f9;"">{WebUtility.HtmlEncode(dto.Gender)} &nbsp;|&nbsp; DOB: {dobDisplay}</td>
-                                </tr>
-                                <tr style=""background-color:#f8fafc;"">
-                                    <td style=""color:#64748b; font-weight:600; border-bottom:1px solid #f1f5f9;"">Blood Group &amp; Food Habit</td>
-                                    <td style=""color:#0f172a; border-bottom:1px solid #f1f5f9;"">Blood Group: <strong>{WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(dto.BloodGroup) ? "N/A" : dto.BloodGroup)}</strong> &nbsp;|&nbsp; Food: <strong>{WebUtility.HtmlEncode(dto.FoodHabit)}</strong></td>
-                                </tr>
-                                <tr>
-                                    <td style=""color:#64748b; font-weight:600; border-bottom:1px solid #f1f5f9;"">Height &amp; Weight</td>
-                                    <td style=""color:#0f172a; border-bottom:1px solid #f1f5f9;"">Height: {WebUtility.HtmlEncode(heightDisplay)} &nbsp;|&nbsp; Weight: {WebUtility.HtmlEncode(weightDisplay)}</td>
-                                </tr>
-                                <tr style=""background-color:#f8fafc;"">
-                                    <td style=""color:#64748b; font-weight:600; border-bottom:1px solid #f1f5f9;"">Residential Address</td>
-                                    <td style=""color:#0f172a; border-bottom:1px solid #f1f5f9;"">{WebUtility.HtmlEncode(dto.Address)}</td>
-                                </tr>
-                                <tr>
-                                    <td style=""color:#64748b; font-weight:600; border-bottom:1px solid #f1f5f9;"">Emergency Contact</td>
-                                    <td style=""color:#0f172a; border-bottom:1px solid #f1f5f9;"">{WebUtility.HtmlEncode(req.EmergencyContactName ?? "N/A")} ({WebUtility.HtmlEncode(req.EmergencyRelationship ?? "N/A")}) - {WebUtility.HtmlEncode(req.EmergencyPhone ?? "N/A")}</td>
-                                </tr>
-                            </table>
-                        </td>
-                    </tr>
-
-                    <!-- PAYMENT RECEIPT SUMMARY -->
-                    <tr>
-                        <td style=""padding:0 32px 22px 32px;"">
-                            <h3 style=""margin:0 0 12px 0; font-size:14px; font-weight:700; color:#16a34a; text-transform:uppercase; letter-spacing:0.6px; border-bottom:2px solid #f1f5f9; padding-bottom:8px;"">
-                                2. Payment Receipt &amp; Fee Summary
-                            </h3>
-                            <table width=""100%"" cellpadding=""10"" cellspacing=""0"" style=""background-color:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; font-size:13.5px;"">
-                                <tr>
-                                    <td width=""33%"" align=""center"" style=""border-right:1px solid #bbf7d0;"">
-                                        <div style=""font-size:11.5px; color:#64748b; text-transform:uppercase; font-weight:700;"">Total Course Fee</div>
-                                        <div style=""font-size:18px; font-weight:800; color:#0f172a; margin-top:4px;"">₹{totalCourseFee:N2}</div>
-                                    </td>
-                                    <td width=""33%"" align=""center"" style=""border-right:1px solid #bbf7d0;"">
-                                        <div style=""font-size:11.5px; color:#15803d; text-transform:uppercase; font-weight:700;"">Amount Paid</div>
-                                        <div style=""font-size:18px; font-weight:800; color:#16a34a; margin-top:4px;"">₹{paid:N2}</div>
-                                    </td>
-                                    <td width=""34%"" align=""center"">
-                                        <div style=""font-size:11.5px; color:#b91c1c; text-transform:uppercase; font-weight:700;"">Balance Payable</div>
-                                        <div style=""font-size:18px; font-weight:800; color:#dc2626; margin-top:4px;"">₹{due:N2}</div>
-                                    </td>
-                                </tr>
-                            </table>
-
-                            <table width=""100%"" cellpadding=""6"" cellspacing=""0"" style=""margin-top:10px; font-size:13px; color:#334155;"">
-                                <tr>
-                                    <td><strong>Payment Mode:</strong> {WebUtility.HtmlEncode(dto.PaymentMode)}</td>
-                                    <td><strong>Payment Receiver:</strong> {WebUtility.HtmlEncode(receiverDisplayName)}</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Transaction Ref / UTR:</strong> <span style=""font-family:monospace; font-weight:700; color:#0f172a;"">{WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(dto.TransactionReference) ? "N/A" : dto.TransactionReference)}</span></td>
-                                    <td><strong>Payment Date:</strong> {payDateDisplay}</td>
-                                </tr>
-                            </table>
-                            <div style=""margin-top:8px; font-size:12px; color:#b91c1c; font-weight:600;"">
-                                * NB: In case of cancellation, advance payment will not be refunded.
-                            </div>
-                        </td>
-                    </tr>
-
-                    <!-- JOINING & REPORTING SCHEDULE -->
-                    <tr>
-                        <td style=""padding:0 32px 24px 32px;"">
-                            <h3 style=""margin:0 0 12px 0; font-size:14px; font-weight:700; color:#b08b45; text-transform:uppercase; letter-spacing:0.6px; border-bottom:2px solid #f1f5f9; padding-bottom:8px;"">
-                                3. Joining, Reporting &amp; Discipline Instructions
-                            </h3>
-                            <div style=""background-color:#fffbeb; border:1px solid #fde68a; border-left:4px solid #d97706; border-radius:8px; padding:14px 16px; font-size:13px; line-height:1.6; color:#334155;"">
-                                <p style=""margin:0 0 8px 0;"">
-                                    <strong>Reporting Point &amp; Time:</strong> Participants are requested to report to Club Officials in front of the Enquiry Booth at <strong>Howrah Station (New Complex)</strong> on <strong>{WebUtility.HtmlEncode(reportingText)} at 10:00 PM</strong> along with their luggage.
-                                </p>
-                                <p style=""margin:0 0 8px 0;"">
-                                    <strong>Contact Officials:</strong> Tanmay (<strong>9903416262</strong>) &nbsp;/&nbsp; Santosh (<strong>8337018081</strong>) &nbsp;/&nbsp; Prabir (<strong>9831002109</strong>)
-                                </p>
-                                <p style=""margin:0 0 8px 0;"">
-                                    <strong>Expected Return:</strong> At Howrah Station on <strong>{WebUtility.HtmlEncode(returnText)} at approx. 4:30 AM</strong>.
-                                </p>
-                                <p style=""margin:0; color:#92400e; font-weight:600;"">
-                                    <strong>Strict Discipline Policy:</strong> Our training course is a serious outdoor training program. Mobile phones will not be allowed from 5:30 AM till 9:30 PM during the course.
-                                </p>
-                            </div>
-                        </td>
-                    </tr>
-
-                    <!-- FOOTER -->
-                    <tr>
-                        <td style=""background-color:#0f172a; padding:20px 32px; text-align:center; color:#94a3b8; font-size:12px;"">
-                            <p style=""margin:0 0 4px 0; color:#e2e8f0; font-weight:600;"">Climbers' Circle &bull; Built on Rock, Proven in the Mountains</p>
-                            <p style=""margin:0;"">1923 Chattra Samity, Raja Subodh Mullick Square, Kolkata-700013 &bull; support@climberscircle.org</p>
-                        </td>
-                    </tr>
-
-                </table>
-            </td>
-        </tr>
-    </table>
-</body>
-</html>";
         }
     }
 

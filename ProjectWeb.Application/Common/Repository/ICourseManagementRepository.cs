@@ -30,6 +30,7 @@ namespace ProjectWeb.Application.Common.Repository
         Task<T> GetAllEnrollment<T>(long? courseId = null, int? year = null, string? status = null, string? paymentStatus = null, bool? formSubmitted = null, DateTime? dateFrom = null, DateTime? dateTo = null, int pageNumber = 1, int pageSize = 10, string search = "");
         Task<T> GetEnrollmentById<T>(long id);
         Task<T> GetEnrollmentDetails<T>(long id);
+        Task<T> ResendEnrollmentEmail<T>(long id);
 
         // ==========================================
         // PAYMENT

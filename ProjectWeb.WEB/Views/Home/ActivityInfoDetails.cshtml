@@ -125,7 +125,7 @@
                             <span class="cc-reg-badge">Official Course Registration</span>
                             <h2>Course Registration Form @courseYear</h2>
                             <p><strong>Climbers' Circle</strong> &bull; 1923 Chattra Samity, Raja Subodh Mullick Square, Kolkata-700013</p>
-                            <p class="cc-sub-desc">support@climberscircle.org &nbsp;|&nbsp; www.climberscircle.org</p>
+                            <p class="cc-sub-desc">climberscircle@gmail.com &nbsp;|&nbsp; www.climberscircle.com</p>
                         </div>
                     </div>
                     <div class="cc-reg-header-actions">
@@ -242,18 +242,14 @@
                                 <input type="text" id="fullRegWeight" name="weight" class="cc-input-control" placeholder="e.g. 62 Kg" />
                             </div>
 
-                            <!-- Height & Preferable Journey Time -->
-                            <div class="cc-col-3 cc-field-group">
+                            <!-- Height -->
+                            <div class="cc-col-6 cc-field-group">
                                 <label class="cc-field-label">Height (Feet)</label>
                                 <input type="number" id="fullRegHeightFt" name="heightFt" class="cc-input-control" placeholder="ft" />
                             </div>
-                            <div class="cc-col-3 cc-field-group">
+                            <div class="cc-col-6 cc-field-group">
                                 <label class="cc-field-label">Height (Inches)</label>
                                 <input type="number" id="fullRegHeightIn" name="heightIn" class="cc-input-control" placeholder="inch" />
-                            </div>
-                            <div class="cc-col-6 cc-field-group">
-                                <label class="cc-field-label">Preferable Journey Time</label>
-                                <input type="text" id="fullRegJourneyTime" name="journeyTime" class="cc-input-control" placeholder="Preferred travel schedule / train" />
                             </div>
 
                             <!-- Physical Problem & Reference Person -->
@@ -479,7 +475,7 @@
                         <div class="header-details-wrap">
                             <h1 class="org-name">Climbers' Circle</h1>
                             <p class="org-address">1923 Chattra Samity, Raja Subodh Mullick Square, Kolkata-700013</p>
-                            <p class="org-contact">support@climberscircle.org &nbsp;I&nbsp; www.climberscircle.org</p>
+                            <p class="org-contact">climberscircle@gmail.com &nbsp;I&nbsp; www.climberscircle.com</p>
                             <h2 class="doc-title">Course Registration Form @courseYear</h2>
                         </div>
                     </div>
@@ -551,8 +547,6 @@
                         <span class="field-label" style="margin-left: 4px; margin-right: 8px;">ft</span>
                         <input type="text" id="pHeightIn" class="form-box" style="width: 75px;" />
                         <span class="field-label" style="margin-left: 4px;">inch</span>
-                        <span class="field-label" style="margin-left: 20px;">Preferable journey time</span>
-                        <input type="text" id="pJourney" class="form-box flex-fill" />
                     </div>
 
                     <div class="form-row">
@@ -605,9 +599,9 @@
 
                     <div class="form-row" style="margin-top: 6px;">
                         <span class="field-label">Minimum Advance Received</span>
-                        <input type="text" class="form-box text-center font-bold" value="2000/-" style="width: 200px; font-size: 15px;" readonly />
-                        <span class="field-label" style="margin-left: 25px;">Balance Received</span>
-                        <input type="text" class="form-box" style="width: 110px;" value="@balFee.ToString("N0")/-" readonly />
+                        <input type="text" id="pAdvancePaid" class="form-box text-center font-bold" value="2000/-" style="width: 200px; font-size: 15px;" readonly />
+                        <span class="field-label" style="margin-left: 25px;">Balance Payable</span>
+                        <input type="text" id="pBalanceDue" class="form-box" style="width: 110px;" value="@balFee.ToString("N0")/-" readonly />
                     </div>
 
                     <div class="nb-notice">NB: In case of cancellation advance payment will not be refunded.</div>
@@ -806,8 +800,11 @@
 
                             <!-- Paid Amount -->
                             <div>
-                                <label style="display:block; font-size:12px; font-weight:700; color:#cbd5e1; text-transform:uppercase; margin-bottom:6px;">Payment Amount (₹) <span style="color:#ef4444;">*</span></label>
-                                <input type="number" id="modalPayAmount" class="cc-input-control" value="2000" min="1" step="0.01" placeholder="e.g. 2000" style="width:100%; font-weight:700; color:#4ade80;" required />
+                                <label style="display:block; font-size:12px; font-weight:700; color:#cbd5e1; text-transform:uppercase; margin-bottom:6px;">Payment Amount (₹) <span style="color:#ef4444;">*</span> <span style="color:#f59e0b; font-size:10.5px; text-transform:none;">(Min ₹2,000)</span></label>
+                                <input type="number" id="modalPayAmount" class="cc-input-control" value="2000" min="2000" step="0.01" placeholder="Min ₹2000" style="width:100%; font-weight:700; color:#4ade80;" oninput="validateModalAdvancePayment(this)" required />
+                                <div id="modalPayAmountError" style="display:none; color:#f87171; font-size:11.5px; font-weight:600; margin-top:4px; line-height:1.35;">
+                                    <i class="fa fa-exclamation-circle"></i> Minimum advance payment is ₹2,000/- (Non-refundable). Registration cannot proceed below ₹2,000.
+                                </div>
                             </div>
 
                             <!-- Payment Mode -->
@@ -863,6 +860,106 @@
                 var publicPaymentReceivers = [];
                 var reportingDateStr = '@reportingDateText';
                 var returnDateStr = '@returnDateText';
+                var lastSubmittedPrintSnapshot = null;
+
+                function validateModalAdvancePayment(inputEl) {
+                    const val = parseFloat(inputEl.value) || 0;
+                    const errEl = document.getElementById('modalPayAmountError');
+                    if (val < 2000) {
+                        inputEl.style.borderColor = '#ef4444';
+                        inputEl.style.color = '#f87171';
+                        if (errEl) errEl.style.display = 'block';
+                        return false;
+                    } else {
+                        inputEl.style.borderColor = '';
+                        inputEl.style.color = '#4ade80';
+                        if (errEl) errEl.style.display = 'none';
+                        return true;
+                    }
+                }
+
+                function captureFormSnapshot(extraData) {
+                    const getVal = id => (document.getElementById(id) ? document.getElementById(id).value.trim() : '');
+                    const selectedTitles = Array.from(document.querySelectorAll('.cc-course-card.checked .cc-course-title')).map(t => t.textContent.trim());
+                    return Object.assign({
+                        Name: getVal("fullRegName"),
+                        Parent: getVal("fullRegParentName"),
+                        Address1: getVal("fullRegAddress1"),
+                        Address2: getVal("fullRegAddress2"),
+                        Phone: getVal("fullRegPhone"),
+                        GuardianPhone: getVal("fullRegGuardianPhone"),
+                        Gender: getVal("fullRegGender"),
+                        Dob: getVal("fullRegDob"),
+                        Age: getVal("fullRegAge"),
+                        Blood: getVal("fullRegBloodGroup"),
+                        Profession: getVal("fullRegProfession"),
+                        Email: getVal("fullRegEmail"),
+                        Language: getVal("fullRegLanguage"),
+                        Weight: getVal("fullRegWeight"),
+                        HeightFt: getVal("fullRegHeightFt"),
+                        HeightIn: getVal("fullRegHeightIn"),
+                        Problem: getVal("fullRegPhysicalProblem"),
+                        Place: getVal("fullRegPlace") || "Kolkata",
+                        FoodVal: document.getElementById("foodHabitVal") ? document.getElementById("foodHabitVal").value : 'Veg',
+                        ExpVal: document.getElementById("campingExpVal") ? document.getElementById("campingExpVal").value : 'No',
+                        SelectedTitles: selectedTitles,
+                        EmergName: getVal("fullRegEmergName"),
+                        EmergRel: getVal("fullRegEmergRelation"),
+                        EmergPhone: getVal("fullRegEmergPhone"),
+                        EmergAddr: getVal("fullRegEmergAddress"),
+                        PaidAmount: parseFloat(getVal("modalPayAmount")) || 2000,
+                        TotalFee: @numFee
+                    }, extraData || {});
+                }
+
+                function resetFullCourseRegistrationForm() {
+                    const form = document.getElementById("fullCourseRegistrationForm");
+                    if (form) form.reset();
+
+                    const foodInput = document.getElementById("foodHabitVal");
+                    if (foodInput) foodInput.value = "Veg";
+                    const expInput = document.getElementById("campingExpVal");
+                    if (expInput) expInput.value = "No";
+
+                    document.querySelectorAll('.cc-toggle-pills').forEach(group => {
+                        const pills = group.querySelectorAll('.cc-toggle-pill');
+                        pills.forEach(p => {
+                            const txt = p.textContent.trim();
+                            if (txt === 'Veg' || txt === 'No') {
+                                p.classList.add('active');
+                            } else {
+                                p.classList.remove('active');
+                            }
+                        });
+                    });
+
+                    document.querySelectorAll('.cc-course-card').forEach(card => {
+                        const titleEl = card.querySelector('.cc-course-title');
+                        if (titleEl && titleEl.textContent.trim() === 'Basic Rock Climbing') {
+                            card.classList.add('checked');
+                        } else {
+                            card.classList.remove('checked');
+                        }
+                    });
+
+                    const payAmtEl = document.getElementById("modalPayAmount");
+                    if (payAmtEl) {
+                        payAmtEl.value = "2000";
+                        payAmtEl.style.borderColor = '';
+                        payAmtEl.style.color = '#4ade80';
+                    }
+                    const payErrEl = document.getElementById("modalPayAmountError");
+                    if (payErrEl) payErrEl.style.display = "none";
+
+                    const txnEl = document.getElementById("modalPayTxnRef");
+                    if (txnEl) txnEl.value = "";
+                    const remEl = document.getElementById("modalPayRemarks");
+                    if (remEl) remEl.value = "";
+                    const modeEl = document.getElementById("modalPayMode");
+                    if (modeEl) modeEl.value = "UPI";
+
+                    syncSelectedCourseCardToBatchDropdown();
+                }
 
                 function openQrModal() {
                     const modal = document.getElementById('qrModal');
@@ -976,46 +1073,62 @@
                         .catch(err => console.warn('Could not load registration meta:', err));
                 }
 
-                function prepareAndPrintRegistration() {
-                    // Sync values from on-screen dark/gold form to the exact original A4 print document
+                function prepareAndPrintRegistration(useLastSubmittedSnapshot) {
                     const getVal = id => (document.getElementById(id) ? document.getElementById(id).value.trim() : '');
-                    
-                    if (document.getElementById("pName")) document.getElementById("pName").value = getVal("fullRegName");
-                    if (document.getElementById("pParent")) document.getElementById("pParent").value = getVal("fullRegParentName");
-                    if (document.getElementById("pAddress1")) document.getElementById("pAddress1").value = getVal("fullRegAddress1");
-                    if (document.getElementById("pAddress2")) document.getElementById("pAddress2").value = getVal("fullRegAddress2");
-                    if (document.getElementById("pPhone")) document.getElementById("pPhone").value = getVal("fullRegPhone");
-                    if (document.getElementById("pGuardianPhone")) document.getElementById("pGuardianPhone").value = getVal("fullRegGuardianPhone");
-                    if (document.getElementById("pGender")) document.getElementById("pGender").value = getVal("fullRegGender");
-                    if (document.getElementById("pDob")) document.getElementById("pDob").value = getVal("fullRegDob");
-                    if (document.getElementById("pAge")) document.getElementById("pAge").value = getVal("fullRegAge");
-                    if (document.getElementById("pBlood")) document.getElementById("pBlood").value = getVal("fullRegBloodGroup");
-                    if (document.getElementById("pProfession")) document.getElementById("pProfession").value = getVal("fullRegProfession");
-                    if (document.getElementById("pEmail")) document.getElementById("pEmail").value = getVal("fullRegEmail");
-                    if (document.getElementById("pLanguage")) document.getElementById("pLanguage").value = getVal("fullRegLanguage");
-                    if (document.getElementById("pWeight")) document.getElementById("pWeight").value = getVal("fullRegWeight");
-                    if (document.getElementById("pHeightFt")) document.getElementById("pHeightFt").value = getVal("fullRegHeightFt");
-                    if (document.getElementById("pHeightIn")) document.getElementById("pHeightIn").value = getVal("fullRegHeightIn");
-                    if (document.getElementById("pJourney")) document.getElementById("pJourney").value = getVal("fullRegJourneyTime");
-                    if (document.getElementById("pProblem")) document.getElementById("pProblem").value = getVal("fullRegPhysicalProblem");
-                    
-                    if (document.getElementById("pPlace")) document.getElementById("pPlace").textContent = getVal("fullRegPlace") || "Kolkata";
-                    if (document.getElementById("pDeclName")) document.getElementById("pDeclName").textContent = getVal("fullRegName");
+                    const currentName = getVal("fullRegName");
+                    const snap = (useLastSubmittedSnapshot && lastSubmittedPrintSnapshot)
+                        ? lastSubmittedPrintSnapshot
+                        : (!currentName && lastSubmittedPrintSnapshot ? lastSubmittedPrintSnapshot : captureFormSnapshot());
+
+                    const setInput = (id, val) => {
+                        const el = document.getElementById(id);
+                        if (el) {
+                            el.value = val || '';
+                            el.setAttribute('value', val || '');
+                        }
+                    };
+
+                    setInput("pName", snap.Name);
+                    setInput("pParent", snap.Parent);
+                    setInput("pAddress1", snap.Address1);
+                    setInput("pAddress2", snap.Address2);
+                    setInput("pPhone", snap.Phone);
+                    setInput("pGuardianPhone", snap.GuardianPhone);
+                    setInput("pGender", snap.Gender);
+                    setInput("pDob", snap.Dob);
+                    setInput("pAge", snap.Age);
+                    setInput("pBlood", snap.Blood);
+                    setInput("pProfession", snap.Profession);
+                    setInput("pEmail", snap.Email);
+                    setInput("pLanguage", snap.Language);
+                    setInput("pWeight", snap.Weight);
+                    setInput("pHeightFt", snap.HeightFt);
+                    setInput("pHeightIn", snap.HeightIn);
+                    setInput("pProblem", snap.Problem);
+
+                    const paidAmt = parseFloat(snap.PaidAmount) || 2000;
+                    const totFee = parseFloat(snap.TotalFee) || 4000;
+                    const balAmt = Math.max(0, totFee - paidAmt);
+                    setInput("pAdvancePaid", `${paidAmt}/-`);
+                    setInput("pBalanceDue", `${balAmt}/-`);
+
+                    if (document.getElementById("pPlace")) document.getElementById("pPlace").textContent = snap.Place || "Kolkata";
+                    if (document.getElementById("pDeclName")) document.getElementById("pDeclName").textContent = snap.Name || "";
 
                     // Food habit sync
-                    const foodVal = document.getElementById("foodHabitVal") ? document.getElementById("foodHabitVal").value : 'Veg';
+                    const foodVal = snap.FoodVal || 'Veg';
                     document.querySelectorAll('.p-food-toggle').forEach(el => {
                         el.classList.toggle('selected', el.getAttribute('data-val') === foodVal);
                     });
 
                     // Camping exp sync
-                    const expVal = document.getElementById("campingExpVal") ? document.getElementById("campingExpVal").value : 'No';
+                    const expVal = snap.ExpVal || 'No';
                     document.querySelectorAll('.p-exp-toggle').forEach(el => {
                         el.classList.toggle('selected', el.getAttribute('data-val') === expVal);
                     });
 
                     // Courses sync
-                    const selectedTitles = Array.from(document.querySelectorAll('.cc-course-card.checked .cc-course-title')).map(t => t.textContent.trim());
+                    const selectedTitles = snap.SelectedTitles || [];
                     document.querySelectorAll('.p-course-opt').forEach(el => {
                         const cName = el.getAttribute('data-course');
                         const box = el.querySelector('.course-check-box');
@@ -1025,12 +1138,15 @@
                     });
 
                     // Emergency sync
-                    if (document.getElementById("pEmergName")) document.getElementById("pEmergName").textContent = getVal("fullRegEmergName");
-                    if (document.getElementById("pEmergRel")) document.getElementById("pEmergRel").textContent = getVal("fullRegEmergRelation");
-                    if (document.getElementById("pEmergPhone")) document.getElementById("pEmergPhone").textContent = getVal("fullRegEmergPhone");
-                    if (document.getElementById("pEmergAddr")) document.getElementById("pEmergAddr").textContent = getVal("fullRegEmergAddress");
+                    if (document.getElementById("pEmergName")) document.getElementById("pEmergName").textContent = snap.EmergName || "";
+                    if (document.getElementById("pEmergRel")) document.getElementById("pEmergRel").textContent = snap.EmergRel || "";
+                    if (document.getElementById("pEmergPhone")) document.getElementById("pEmergPhone").textContent = snap.EmergPhone || "";
+                    if (document.getElementById("pEmergAddr")) document.getElementById("pEmergAddr").textContent = snap.EmergAddr || "";
 
-                    window.print();
+                    // Delay print slightly so SweetAlert2 modal teardown and DOM repaint complete before print preview opens
+                    setTimeout(function () {
+                        window.print();
+                    }, 300);
                 }
 
                 function confirmAndSubmitCourseEnrollment() {
@@ -1047,11 +1163,19 @@
                     const payTxnRef = getVal("modalPayTxnRef");
                     const payRemarks = getVal("modalPayRemarks");
 
-                    if (payAmount <= 0) {
+                    const payAmtInput = document.getElementById("modalPayAmount");
+                    if (payAmount < 2000) {
+                        if (payAmtInput) validateModalAdvancePayment(payAmtInput);
+                        const minAdvMsg = "Minimum advance payment for registration is ₹2,000/- (Non-refundable). Registration is not allowed for advance payments below ₹2,000.";
                         if (typeof Swal !== "undefined") {
-                            Swal.fire({ title: 'Payment Amount Required', text: 'Please enter a valid payment amount (e.g. ₹2000).', icon: 'warning', confirmButtonColor: '#b08b45' });
+                            Swal.fire({
+                                title: 'Minimum Advance ₹2,000 Required',
+                                html: `<div style="font-size:14.5px; line-height:1.6;">Our minimum advance amount is <b>₹2,000/-</b> (non-refundable).<br/>Please pay at least <b>₹2,000/-</b> to complete your course registration.</div>`,
+                                icon: 'warning',
+                                confirmButtonColor: '#b08b45'
+                            });
                         } else {
-                            alert('Please enter a valid payment amount.');
+                            alert(minAdvMsg);
                         }
                         return;
                     }
@@ -1128,7 +1252,16 @@
                         btn.innerHTML = origHtml;
 
                         if (res && res.success) {
+                            // Capture filled form snapshot for PDF printing BEFORE resetting the form
+                            lastSubmittedPrintSnapshot = captureFormSnapshot({
+                                PaidAmount: payAmount,
+                                TotalFee: res.totalCourseFee || @numFee
+                            });
+
+                            // Reset the form on successful registration
+                            resetFullCourseRegistrationForm();
                             closeCoursePaymentModal();
+
                             const regNo = res.registrationNumber || 'REG-CONFIRMED';
                             const cName = res.courseName || selectedCourseTitle;
                             const emailNote = res.emailSent
@@ -1159,7 +1292,7 @@
                                     cancelButtonText: 'Done'
                                 }).then((result) => {
                                     if (result.isConfirmed) {
-                                        prepareAndPrintRegistration();
+                                        prepareAndPrintRegistration(true);
                                     }
                                 });
                             } else {

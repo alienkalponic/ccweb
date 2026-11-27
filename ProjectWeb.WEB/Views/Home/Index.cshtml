@@ -59,18 +59,17 @@
 
 @{
 	var courseItem = Model.ClubActivityDtos?.FirstOrDefault(x => 
-		x.IsActive == true && (
-			(!string.IsNullOrEmpty(x.Title) && (
-				x.Title.Contains("Course", StringComparison.OrdinalIgnoreCase) || 
-				x.Title.Contains("Training", StringComparison.OrdinalIgnoreCase)
-			)) || x.ActivityId == 12
-		)
-	) ?? Model.ClubActivityDtos?.FirstOrDefault(x => x.ActivityId == 12)
-	  ?? Model.ClubActivityDtos?.FirstOrDefault();
+		(!string.IsNullOrEmpty(x.Title) && (
+			x.Title.Contains("Annual", StringComparison.OrdinalIgnoreCase) ||
+			x.Title.Contains("Course", StringComparison.OrdinalIgnoreCase) || 
+			x.Title.Contains("Training", StringComparison.OrdinalIgnoreCase)
+		)) || x.ActivityId == 12
+	) ?? Model.ClubActivityDtos?.FirstOrDefault(x => x.ActivityId == 12);
 
-	var dynamicCourseUrl = courseItem != null 
-		? Url.Action("ActivityInfoDetails", "Home", new { id = courseItem.ActivityId })
-		: Url.Action("ActivityInfoDetails", "Home", new { id = 12 });
+	bool isCourseActive = courseItem != null && courseItem.IsActive == true;
+	var dynamicCourseUrl = isCourseActive
+		? Url.Action("ActivityInfoDetails", "Home", new { id = courseItem!.ActivityId })
+		: "#";
 }
 
 <!-- ====================== QUICK ACTION STRIP (EXPEDITION | COURSES | EVENTS | E-MAG) ====================== -->
@@ -95,7 +94,14 @@
 				Comprehensive rock climbing, basic mountaineering, and outdoor adventure training programs.
 			</p>
 			<div class="cc-quick-btn-wrap">
-				<a href="@dynamicCourseUrl" class="cc-quick-btn">Know more</a>
+				@if (isCourseActive)
+				{
+					<a href="@dynamicCourseUrl" class="cc-quick-btn">Know more</a>
+				}
+				else
+				{
+					<a href="javascript:void(0);" class="cc-quick-btn" style="cursor: default;">Comming Soon</a>
+				}
 			</div>
 		</div>
 

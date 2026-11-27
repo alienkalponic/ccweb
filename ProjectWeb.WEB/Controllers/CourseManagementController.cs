@@ -168,62 +168,6 @@ namespace ProjectWeb.WEB.Controllers
 
             APIResponse response = await _unitOfWork.CourseManagement.CreateEnrollment<APIResponse>(dto);
 
-            if (response != null && response.Success && dto != null && ((dto.PaymentAmount ?? 0) > 0 || dto.Amount > 0))
-            {
-                try
-                {
-                    long newEnrollmentId = 0;
-                    if (response.Response != null)
-                    {
-                        var respStr = response.Response.ToString()?.Trim();
-                        if (long.TryParse(respStr, out long parsedId))
-                        {
-                            newEnrollmentId = parsedId;
-                        }
-                        else
-                        {
-                            var respJson = JsonConvert.SerializeObject(response.Response);
-                            var enrollObj = JsonConvert.DeserializeObject<CourseEnrollmentDto>(respJson);
-                            newEnrollmentId = enrollObj?.CourseEnrollmentId > 0 ? enrollObj.CourseEnrollmentId : (enrollObj?.EnrollmentId ?? 0);
-                        }
-                    }
-
-                    if (newEnrollmentId > 0)
-                    {
-                        var updateDto = new UpdateEnrollmentDto
-                        {
-                            CourseEnrollmentId = newEnrollmentId,
-                            CourseBatchId = dto.CourseBatchId,
-                            PersonId = dto.PersonId,
-                            Name = dto.Name,
-                            Phone = dto.Phone,
-                            Email = dto.Email,
-                            Gender = dto.Gender,
-                            DateOfBirth = dto.DateOfBirth,
-                            FatherMotherName = dto.FatherMotherName,
-                            Address = dto.Address,
-                            Profession = dto.Profession,
-                            BloodGroup = dto.BloodGroup,
-                            FoodHabit = dto.FoodHabit,
-                            Height = dto.Height,
-                            Weight = dto.Weight,
-                            PhysicalProblem = dto.PhysicalProblem,
-                            EnrollmentStatus = "CONFIRMED",
-                            FormSubmitted = dto.FormSubmitted,
-                            Remarks = dto.Remarks,
-                            ReferencePerson = dto.ReferencePerson,
-                            RegistrationDate = dto.RegistrationDate
-                        };
-                        await _unitOfWork.CourseManagement.UpdateEnrollment<APIResponse>(updateDto);
-                        _logger.LogInformation("[CreateEnrollment] Confirmed enrollment Id={Id} after initial payment", newEnrollmentId);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "[CreateEnrollment] Post-creation confirm update failed");
-                }
-            }
-
             return Content(JsonConvert.SerializeObject(response), "application/json");
         }
 
@@ -422,6 +366,14 @@ namespace ProjectWeb.WEB.Controllers
         public async Task<IActionResult> GetEnrollmentDetails(long id)
         {
             APIResponse response = await _unitOfWork.CourseManagement.GetEnrollmentDetails<APIResponse>(id);
+            return Content(JsonConvert.SerializeObject(response), "application/json");
+        }
+
+        [Authorize(Roles = "Developer,Administrator,2")]
+        [HttpPost]
+        public async Task<IActionResult> ResendEnrollmentEmail(long id)
+        {
+            APIResponse response = await _unitOfWork.CourseManagement.ResendEnrollmentEmail<APIResponse>(id);
             return Content(JsonConvert.SerializeObject(response), "application/json");
         }
 

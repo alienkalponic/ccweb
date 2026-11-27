@@ -207,6 +207,9 @@ namespace ProjectWeb.Domain.DTO.CourseManagement
         public string? PaymentRemarks { get; set; }
         public DateTime? PaymentDate { get; set; }
 
+        public string? ReportingDateText { get; set; }
+        public string? ReturnDateText { get; set; }
+
         public long? PaymentId { get; set; }
         public UpdateCoursePaymentRequestDto? Payment { get; set; }
     }
