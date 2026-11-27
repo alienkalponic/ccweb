@@ -1742,7 +1742,16 @@ $(document).ready(function () {
                 const galleryId = item.GalleryItemsId || item.Id || item.id || 0;
                 const imageUrl = item.ImageUrl || item.imageUrl || "";
                 const title = item.Title || item.title || "N/A";
-                const subTitle = item.SubTitle || item.subtitle || "";
+                const rawSubTitle = (item.SubTitle || item.subtitle || item.CategoryName || item.categoryName || "").toString().trim();
+                let subTitle = rawSubTitle;
+                if (rawSubTitle && $("#ddlSection").length > 0) {
+                    $("#ddlSection option").each(function () {
+                        if ($(this).val().trim() === rawSubTitle) {
+                            subTitle = $(this).text().trim();
+                            return false;
+                        }
+                    });
+                }
                 const expYear = item.ExpeditionYear || item.expeditionYear || "";
                 const displayOrder = item.DisplayOrder || item.displayOrder || 0;
                 const isActiveHtml = (item.IsActive || item.isActive) ? '<span class="badge bg-success">Active</span>' : '<span class="badge bg-danger">Inactive</span>';
@@ -1770,15 +1779,10 @@ $(document).ready(function () {
 
         function getGallerySubTitle() {
             if ($("#ddlSection").length > 0) {
-                const val = ($("#ddlSection").val() || "").trim();
-                if (!val) return "";
-                if (!isNaN(val) && isFinite(val)) {
-                    return ($("#ddlSection option:selected").text() || "").trim();
-                }
-                return val;
+                return ($("#ddlSection").val() || "").toString().trim();
             }
             if ($("#txtGallerySubTitle").length > 0) {
-                return ($("#txtGallerySubTitle").val() || "").trim();
+                return ($("#txtGallerySubTitle").val() || "").toString().trim();
             }
             return "";
         }
@@ -1919,26 +1923,30 @@ $(document).ready(function () {
             $("#hdn_GalleryId").val(data.GalleryItemsId || data.Id || data.id || "0");
             $("#txtGalleryTitle").val(data.Title || data.title || "");
 
-            const subTitleVal = (data.SubTitle || data.subtitle || "").trim();
-            if ($("#txtGallerySubTitle").length > 0) {
-                $("#txtGallerySubTitle").val(subTitleVal);
-            }
+            const subTitleVal = (data.SubTitle || data.subtitle || data.CategoryId || data.categoryId || data.CategoryName || data.categoryName || "").toString().trim();
             if ($("#ddlSection").length > 0) {
                 if (subTitleVal) {
-                    let matched = false;
+                    let matchedVal = "";
                     $("#ddlSection option").each(function () {
-                        if ($(this).text().trim() === subTitleVal || $(this).val().trim() === subTitleVal) {
-                            $(this).prop("selected", true);
-                            matched = true;
+                        const optVal = ($(this).val() || "").toString().trim();
+                        const optText = ($(this).text() || "").toString().trim();
+                        if (optVal === subTitleVal || optText.toLowerCase() === subTitleVal.toLowerCase()) {
+                            matchedVal = optVal;
                             return false;
                         }
                     });
-                    if (!matched) {
-                        $("#ddlSection").val("");
+                    $("#ddlSection").val(matchedVal);
+                    if ($("#txtGallerySubTitle").length > 0) {
+                        $("#txtGallerySubTitle").val(matchedVal);
                     }
                 } else {
                     $("#ddlSection").val("");
+                    if ($("#txtGallerySubTitle").length > 0) {
+                        $("#txtGallerySubTitle").val("");
+                    }
                 }
+            } else if ($("#txtGallerySubTitle").length > 0) {
+                $("#txtGallerySubTitle").val(subTitleVal);
             }
 
             $("#txtExpeditionYear").val(data.ExpeditionYear || data.expeditionYear || "");
