@@ -817,8 +817,29 @@
                                         <div>A/C Name: <b style="color:#fff;">CLIMBERS CIRCLE</b></div>
                                         <div>Bank: <b style="color:#fff;">PUNJAB NATIONAL BANK</b></div>
                                         <div>Branch: <b style="color:#fff;">NEW MARKET BRANCH</b></div>
-                                        <div>A/C Number: <b style="color:#fff;">0093000109098326</b></div>
-                                        <div>IFSC Code: <b style="color:#e2c178;">PUNB0009300</b></div>
+                                        <div>
+                                            A/C Number: <b style="color:#fff;">0093000109098326</b>
+                                            <button type="button" onclick="copyBankField('0093000109098326', this)" title="Copy A/C Number" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#e2c178; font-size:10px; padding:1px 6px; border-radius:4px; cursor:pointer; margin-left:4px;">
+                                                <i class="fa fa-copy"></i> Copy
+                                            </button>
+                                        </div>
+                                        <div>
+                                            IFSC Code: <b style="color:#e2c178;">PUNB0009300</b>
+                                            <button type="button" onclick="copyBankField('PUNB0009300', this)" title="Copy IFSC Code" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#e2c178; font-size:10px; padding:1px 6px; border-radius:4px; cursor:pointer; margin-left:4px;">
+                                                <i class="fa fa-copy"></i> Copy
+                                            </button>
+                                        </div>
+                                        <div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:6px;">
+                                            <button type="button" onclick="openBankTransferUpiApp('phonepe')" style="background:#5f259f; border:1px solid #7c3aed; color:#ffffff; font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;" title="Direct Bank Transfer via PhonePe">
+                                                <i class="fa fa-mobile"></i> PhonePe
+                                            </button>
+                                            <button type="button" onclick="openBankTransferUpiApp('gpay')" style="background:#1a73e8; border:1px solid #3b82f6; color:#ffffff; font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;" title="Direct Bank Transfer via GPay">
+                                                <i class="fa fa-google"></i> GPay
+                                            </button>
+                                            <button type="button" onclick="openBankTransferUpiApp('any')" style="background:linear-gradient(135deg, #c59f54 0%, #9b7832 100%); border:none; color:#111; font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;" title="Direct Bank Transfer via any UPI App">
+                                                <i class="fa fa-university"></i> Bank via UPI
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -979,13 +1000,22 @@
                     }
                 }
 
-                function openUpiApp(appType) {
-                    const upiId = 'bhandarydipta-2@okicici';
-                    const payeeName = 'Dipta Bhandary';
+                function copyBankField(text, btnEl) {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(text);
+                    }
+                    if (btnEl) {
+                        const origHtml = btnEl.innerHTML;
+                        btnEl.innerHTML = '<i class="fa fa-check"></i> Copied';
+                        setTimeout(() => { btnEl.innerHTML = origHtml; }, 1500);
+                    }
+                }
+
+                function launchUpiDeepLink(pa, payeeName, appType) {
                     const amtInput = document.getElementById('modalPayAmount');
                     const rawAmt = amtInput ? parseFloat(amtInput.value) : 2000;
                     const amt = (rawAmt && rawAmt >= 2000) ? rawAmt.toFixed(2) : '2000.00';
-                    const query = `pa=${upiId}&pn=${encodeURIComponent(payeeName)}&am=${amt}&cu=INR&tn=${encodeURIComponent('Climbers Circle Course Fee')}`;
+                    const query = `pa=${pa}&pn=${encodeURIComponent(payeeName)}&am=${amt}&cu=INR&tn=${encodeURIComponent('Climbers Circle Course Fee')}`;
 
                     const ua = navigator.userAgent || '';
                     const isAndroid = /Android/i.test(ua);
@@ -1010,6 +1040,37 @@
                     }
 
                     window.location.href = `upi://pay?${query}`;
+                }
+
+                function openUpiApp(appType) {
+                    const modeEl = document.getElementById('modalPayMode');
+                    if (modeEl) modeEl.value = 'UPI';
+                    const recEl = document.getElementById('modalPayReceiver');
+                    if (recEl) {
+                        for (let i = 0; i < recEl.options.length; i++) {
+                            if (/dipto|dipta/i.test(recEl.options[i].text) || recEl.options[i].value === '1') {
+                                recEl.selectedIndex = i;
+                                break;
+                            }
+                        }
+                    }
+                    launchUpiDeepLink('bhandarydipta-2@okicici', 'Dipta Bhandary', appType);
+                }
+
+                function openBankTransferUpiApp(appType) {
+                    const modeEl = document.getElementById('modalPayMode');
+                    if (modeEl) modeEl.value = 'BANK_TRANSFER';
+                    const recEl = document.getElementById('modalPayReceiver');
+                    if (recEl) {
+                        for (let i = 0; i < recEl.options.length; i++) {
+                            if (/bank|climber/i.test(recEl.options[i].text) || recEl.options[i].value === '2') {
+                                recEl.selectedIndex = i;
+                                break;
+                            }
+                        }
+                    }
+                    // NPCI standard UPI Bank Account + IFSC VPA format: AccountNumber@@IFSC.ifsc.npci
+                    launchUpiDeepLink('0093000109098326@@PUNB0009300.ifsc.npci', 'CLIMBERS CIRCLE', appType);
                 }
 
                 function closeCoursePaymentModal() {
