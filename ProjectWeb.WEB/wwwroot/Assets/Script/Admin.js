@@ -3191,7 +3191,7 @@ $(document).ready(function () {
                                     ${imagePath ? `<img src="${previewUrl}" style="max-height: 40px; border-radius: 4px; border: 1px solid #ddd;" />` : 'N/A'}
                                 </td>
                                 <td><strong>${item.Title || 'N/A'}</strong></td>
-                                <td>${rawDesc}</td>
+                                <td class="child-desc-cell" style="white-space: normal !important; max-width: none !important; overflow: visible !important; text-overflow: clip !important; word-break: break-word; text-align: left !important;">${rawDesc}</td>
                                 <td>${item.DisplayOrder || 0}</td>
                                 <td>${isActiveLabel}</td>
                                 <td>

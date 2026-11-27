@@ -420,6 +420,18 @@ body.admin-modern {
     overflow: visible !important;
 }
 
+/* Allow Description column in Child Achievement Details table to wrap and show full text */
+.table-responsive-child table td.child-desc-cell,
+.table-responsive-child table td.child-desc-cell * {
+    white-space: normal !important;
+    max-width: none !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    word-break: break-word !important;
+    text-align: left !important;
+    line-height: 1.55 !important;
+}
+
 /* Responsive fixes */
 @media (max-width: 768px) {
     .img-hover-popover {
