@@ -746,53 +746,6 @@
                             </div>
                         </div>
 
-                        <!-- PAYMENT OPTIONS (UPI / QR / BANK TRANSFER) INSIDE MODAL -->
-                        <div style="margin-bottom:18px;">
-                            <div style="font-size:12px; font-weight:700; color:#b08b45; text-transform:uppercase; letter-spacing:0.8px; margin-bottom:8px;">
-                                <i class="fa fa-qrcode"></i> Payment Options (UPI / Bank Transfer)
-                            </div>
-                            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px;">
-                                <!-- UPI Box -->
-                                <div style="background:#181a22; border:1px solid rgba(176,139,69,0.35); border-radius:10px; padding:14px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
-                                    <div style="font-size:12.5px; line-height:1.55; color:#cbd5e1;">
-                                        <div style="font-size:13px; font-weight:700; color:#e2c178; text-transform:uppercase; margin-bottom:4px;">
-                                            <i class="fa fa-mobile"></i> Online UPI Payment
-                                        </div>
-                                        <div>Account Name: <b style="color:#fff;">Dipta Bhandary</b></div>
-                                        <div>Mobile: <b style="color:#fff;">8420480075</b></div>
-                                        <div>UPI ID: <a href="upi://pay?pa=bhandarydipta-2@okicici&pn=Dipta%20Bhandary&cu=INR" onclick="openUpiApp('any'); return false;" style="color:#e2c178; cursor:pointer; text-decoration:underline; font-weight:700;" title="Tap to pay via UPI App">bhandarydipta-2@okicici</a></div>
-                                        <div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:6px;">
-                                            <button type="button" onclick="openUpiApp('phonepe')" style="background:#5f259f; border:1px solid #7c3aed; color:#ffffff; font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
-                                                <i class="fa fa-mobile"></i> PhonePe
-                                            </button>
-                                            <button type="button" onclick="openUpiApp('gpay')" style="background:#1a73e8; border:1px solid #3b82f6; color:#ffffff; font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
-                                                <i class="fa fa-google"></i> GPay
-                                            </button>
-                                            <button type="button" onclick="openUpiApp('any')" style="background:linear-gradient(135deg, #c59f54 0%, #9b7832 100%); border:none; color:#111; font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
-                                                <i class="fa fa-external-link"></i> Any UPI
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <div style="text-align:center; flex-shrink:0;">
-                                        <img src="~/Assets/images/dipta_qr.jpg" alt="Dipta UPI QR" onclick="openQrModal()" title="Click to enlarge QR Code" style="width:115px; height:115px; object-fit:contain; background:#ffffff; padding:5px; border-radius:8px; border:2px solid #b08b45; cursor:pointer; display:block;" />
-                                        <span onclick="openQrModal()" style="font-size:10.5px; color:#e2c178; font-weight:700; display:block; margin-top:4px; cursor:pointer; text-transform:uppercase;"><i class="fa fa-search-plus"></i> Tap to Enlarge</span>
-                                    </div>
-                                </div>
-
-                                <!-- Bank Transfer Box -->
-                                <div style="background:#181a22; border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:14px; font-size:12.5px; line-height:1.6; color:#cbd5e1; display:flex; flex-direction:column; justify-content:center;">
-                                    <div style="font-size:13px; font-weight:700; color:#e2c178; text-transform:uppercase; margin-bottom:4px;">
-                                        <i class="fa fa-university"></i> Bank Transfer Details
-                                    </div>
-                                    <div>A/C Name: <b style="color:#fff;">CLIMBERS CIRCLE</b></div>
-                                    <div>Bank: <b style="color:#fff;">PUNJAB NATIONAL BANK</b></div>
-                                    <div>Branch: <b style="color:#fff;">NEW MARKET BRANCH</b></div>
-                                    <div>A/C Number: <b style="color:#fff;">0093000109098326</b></div>
-                                    <div>IFSC Code: <b style="color:#e2c178;">PUNB0009300</b></div>
-                                </div>
-                            </div>
-                        </div>
-
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
                             <!-- Course Batch -->
                             <div style="grid-column: span 2;">
@@ -821,6 +774,53 @@
                                     <option value="CHEQUE">Cheque</option>
                                     <option value="CARD">Card</option>
                                 </select>
+                            </div>
+
+                            <!-- PAYMENT OPTIONS (UPI / QR / BANK TRANSFER) BELOW AMOUNT & PAYMENT MODE -->
+                            <div style="grid-column: span 2; margin: 2px 0;">
+                                <div style="font-size:12px; font-weight:700; color:#b08b45; text-transform:uppercase; letter-spacing:0.8px; margin-bottom:8px;">
+                                    <i class="fa fa-qrcode"></i> Payment Options (UPI / Bank Transfer)
+                                </div>
+                                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px;">
+                                    <!-- UPI Box -->
+                                    <div style="background:#181a22; border:1px solid rgba(176,139,69,0.35); border-radius:10px; padding:14px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
+                                        <div style="font-size:12.5px; line-height:1.55; color:#cbd5e1;">
+                                            <div style="font-size:13px; font-weight:700; color:#e2c178; text-transform:uppercase; margin-bottom:4px;">
+                                                <i class="fa fa-mobile"></i> Online UPI Payment
+                                            </div>
+                                            <div>Account Name: <b style="color:#fff;">Dipta Bhandary</b></div>
+                                            <div>Mobile: <b style="color:#fff;">8420480075</b></div>
+                                            <div>UPI ID: <a href="upi://pay?pa=bhandarydipta-2@okicici&pn=Dipta%20Bhandary&cu=INR" onclick="openUpiApp('any'); return false;" style="color:#e2c178; cursor:pointer; text-decoration:underline; font-weight:700;" title="Tap to pay via UPI App">bhandarydipta-2@okicici</a></div>
+                                            <div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:6px;">
+                                                <button type="button" onclick="openUpiApp('phonepe')" style="background:#5f259f; border:1px solid #7c3aed; color:#ffffff; font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+                                                    <i class="fa fa-mobile"></i> PhonePe
+                                                </button>
+                                                <button type="button" onclick="openUpiApp('gpay')" style="background:#1a73e8; border:1px solid #3b82f6; color:#ffffff; font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+                                                    <i class="fa fa-google"></i> GPay
+                                                </button>
+                                                <button type="button" onclick="openUpiApp('any')" style="background:linear-gradient(135deg, #c59f54 0%, #9b7832 100%); border:none; color:#111; font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+                                                    <i class="fa fa-external-link"></i> Any UPI
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div style="text-align:center; flex-shrink:0;">
+                                            <img src="~/Assets/images/dipta_qr.jpg" alt="Dipta UPI QR" onclick="openQrModal()" title="Click to enlarge QR Code" style="width:115px; height:115px; object-fit:contain; background:#ffffff; padding:5px; border-radius:8px; border:2px solid #b08b45; cursor:pointer; display:block;" />
+                                            <span onclick="openQrModal()" style="font-size:10.5px; color:#e2c178; font-weight:700; display:block; margin-top:4px; cursor:pointer; text-transform:uppercase;"><i class="fa fa-search-plus"></i> Tap to Enlarge</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Bank Transfer Box -->
+                                    <div style="background:#181a22; border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:14px; font-size:12.5px; line-height:1.6; color:#cbd5e1; display:flex; flex-direction:column; justify-content:center;">
+                                        <div style="font-size:13px; font-weight:700; color:#e2c178; text-transform:uppercase; margin-bottom:4px;">
+                                            <i class="fa fa-university"></i> Bank Transfer Details
+                                        </div>
+                                        <div>A/C Name: <b style="color:#fff;">CLIMBERS CIRCLE</b></div>
+                                        <div>Bank: <b style="color:#fff;">PUNJAB NATIONAL BANK</b></div>
+                                        <div>Branch: <b style="color:#fff;">NEW MARKET BRANCH</b></div>
+                                        <div>A/C Number: <b style="color:#fff;">0093000109098326</b></div>
+                                        <div>IFSC Code: <b style="color:#e2c178;">PUNB0009300</b></div>
+                                    </div>
+                                </div>
                             </div>
 
                             <!-- Payment Receiver -->
