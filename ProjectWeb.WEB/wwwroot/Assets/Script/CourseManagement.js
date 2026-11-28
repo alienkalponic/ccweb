@@ -1493,6 +1493,9 @@ $(document).ready(function () {
                                 <button type="button" class="btn btn-outline-primary btnEditEnrollment" data-id="${item.CourseEnrollmentId || item.EnrollmentId}" title="Edit Enrollment">
                                     <i class="fa fa-pencil"></i>
                                 </button>
+                                <button type="button" class="btn btn-outline-dark btnDownloadEnrollmentFormPdf" data-id="${item.CourseEnrollmentId || item.EnrollmentId}" title="Download / Print Registration Form as PDF">
+                                    <i class="fa fa-file-pdf-o text-danger"></i>
+                                </button>
                                 ${!isCancelled && email && email.toString().trim() !== "" && email.toString().trim() !== "-" ? `
                                 <button type="button" class="btn btn-outline-warning btnResendEnrollmentEmail" data-id="${item.CourseEnrollmentId || item.EnrollmentId}" data-name="${escapeHtml(participantName)}" data-email="${escapeHtml(email.toString().trim())}" title="Resend Registration Confirmation Email">
                                     <i class="fa fa-envelope"></i>
@@ -1594,6 +1597,505 @@ $(document).ready(function () {
                         });
                     }
                 });
+            });
+
+            $(".btnDownloadEnrollmentFormPdf").off("click").on("click", function () {
+                const id = $(this).data("id");
+                downloadEnrollmentFormPdf(id);
+            });
+        }
+
+        function getDaySuffixLocal(day) {
+            if (day >= 11 && day <= 13) return day + "th";
+            switch (day % 10) {
+                case 1: return day + "st";
+                case 2: return day + "nd";
+                case 3: return day + "rd";
+                default: return day + "th";
+            }
+        }
+
+        function formatOrdinalDate(dateVal, fallbackText) {
+            if (!dateVal) return fallbackText;
+            const d = new Date(dateVal);
+            if (isNaN(d.getTime()) || d.getFullYear() < 2000) return fallbackText;
+            const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+            return `${getDaySuffixLocal(d.getDate())} ${months[d.getMonth()]} ${d.getFullYear()}`;
+        }
+
+        function downloadEnrollmentFormPdf(id) {
+            showLoader();
+            $.ajax({
+                url: `${_BaseURL}/CourseManagement/GetEnrollmentDetails?id=${id}`,
+                type: "GET",
+                dataType: "json",
+                success: function (res) {
+                    hideLoader();
+                    const data = extractObject(res);
+                    if (!data) {
+                        toastr.warning("Could not load participant details for PDF generation.", "Not Found");
+                        return;
+                    }
+
+                    const e = data.Enrollment || data.enrollment || data;
+                    const p = data.Person || data.person || e.Person || e.person || data;
+                    const b = data.Batch || data.batch || e.Batch || e.batch || data.Course || data.course || {};
+                    const payments = extractList(data.Payments || e.Payments) || [];
+
+                    const fullName = (p.FullName || p.Name || p.ParticipantName || e.FullName || e.Name || e.ParticipantName || "").toString().trim();
+                    const parentName = (p.FatherMotherName || p.FatherOrMotherName || e.FatherMotherName || e.FatherOrMotherName || "").toString().trim();
+                    const fullAddr = (p.Address || e.Address || "").toString().trim();
+                    let addr1 = fullAddr;
+                    let addr2 = "";
+                    if (fullAddr.length > 58) {
+                        const splitIdx = fullAddr.lastIndexOf(",", 58) > 15 ? fullAddr.lastIndexOf(",", 58) + 1 : 58;
+                        addr1 = fullAddr.substring(0, splitIdx).trim();
+                        addr2 = fullAddr.substring(splitIdx).trim();
+                    }
+
+                    const phone = (p.PhoneNumber || p.Phone || e.PhoneNumber || e.Phone || "").toString().trim();
+                    const guardianPhone = (p.GuardianPhone || p.EmergencyPhone || e.GuardianPhone || e.EmergencyPhone || "").toString().trim();
+                    const genderRaw = (p.Gender || e.Gender || "MALE").toString().toUpperCase().trim();
+                    const gender = genderRaw.startsWith("F") ? "FEMALE" : (genderRaw.startsWith("O") ? "OTHER" : "MALE");
+
+                    const rawDob = (p.DateOfBirth || e.DateOfBirth || "").toString();
+                    let dobDisplay = "";
+                    let calcAge = p.Age || e.Age || "";
+                    if (rawDob && !rawDob.startsWith("0001")) {
+                        const dObj = new Date(rawDob);
+                        if (!isNaN(dObj.getTime()) && dObj.getFullYear() >= 1900) {
+                            const dd = String(dObj.getDate()).padStart(2, '0');
+                            const mm = String(dObj.getMonth() + 1).padStart(2, '0');
+                            const yyyy = dObj.getFullYear();
+                            dobDisplay = `${dd}/${mm}/${yyyy}`;
+                            if (!calcAge) {
+                                const today = new Date();
+                                let a = today.getFullYear() - yyyy;
+                                const mDiff = today.getMonth() - dObj.getMonth();
+                                if (mDiff < 0 || (mDiff === 0 && today.getDate() < dObj.getDate())) a--;
+                                if (a > 0 && a < 120) calcAge = a;
+                            }
+                        }
+                    }
+
+                    const bloodGroup = (p.BloodGroup || e.BloodGroup || "").toString().trim();
+                    const profession = (p.Profession || e.Profession || "").toString().trim();
+                    const email = (p.Email || e.Email || "").toString().trim();
+                    const motherTongue = (p.MotherTongue || e.MotherTongue || "Bengali").toString().trim();
+                    const foodRaw = (p.FoodHabit || e.FoodHabit || "VEG").toString().toUpperCase();
+                    const isNonVeg = foodRaw.includes("NON");
+                    const weight = (p.Weight !== null && p.Weight !== undefined && p.Weight !== "") ? p.Weight.toString().replace(/kg/i, '').trim() : ((e.Weight !== null && e.Weight !== undefined) ? e.Weight.toString().replace(/kg/i, '').trim() : "");
+
+                    // Parse height (stored in cm or ft)
+                    let heightFt = p.HeightFt || e.HeightFt || "";
+                    let heightIn = p.HeightIn || e.HeightIn || "";
+                    const rawHeight = p.Height ?? e.Height;
+                    if (!heightFt && rawHeight) {
+                        const hNum = parseFloat(rawHeight);
+                        if (!isNaN(hNum) && hNum > 30) {
+                            const totalInches = Math.round(hNum / 2.54);
+                            heightFt = Math.floor(totalInches / 12);
+                            heightIn = totalInches % 12;
+                        } else if (!isNaN(hNum) && hNum > 0) {
+                            heightFt = Math.floor(hNum);
+                        }
+                    }
+
+                    const physicalProblem = (p.PhysicalProblem || e.PhysicalProblem || "Not Applicable").toString().trim();
+                    const prevExpRaw = (p.PreviousCampingExperience || e.PreviousCampingExperience || "No").toString().toUpperCase();
+                    const hasPrevExp = prevExpRaw === "YES" || prevExpRaw === "TRUE" || prevExpRaw === "1";
+
+                    // Parse Emergency details (stored in fields or inside Remarks)
+                    const remarksStr = (e.Remarks || "").toString();
+                    let emergName = (p.EmergencyContactName || e.EmergencyContactName || "").toString().trim();
+                    let emergRel = (p.EmergencyRelationship || e.EmergencyRelationship || "").toString().trim();
+                    let emergPhone = (p.EmergencyPhone || e.EmergencyPhone || guardianPhone || "").toString().trim();
+                    let emergAddr = (p.EmergencyAddress || e.EmergencyAddress || fullAddr || "").toString().trim();
+
+                    if (!emergName && remarksStr.includes("Emergency:")) {
+                        const emMatch = remarksStr.match(/Emergency:\s*([^|]+)/i);
+                        if (emMatch && emMatch[1]) {
+                            const emPart = emMatch[1].trim();
+                            const nameRelMatch = emPart.match(/^([^(,-]+)(?:\(([^)]+)\))?(?:\s*-\s*([^\s,]+))?/);
+                            if (nameRelMatch) {
+                                emergName = (nameRelMatch[1] || "").trim();
+                                if (nameRelMatch[2]) emergRel = nameRelMatch[2].trim();
+                                if (nameRelMatch[3]) emergPhone = nameRelMatch[3].trim();
+                            }
+                        }
+                    }
+
+                    const courseNameRaw = (e.CourseName || b.CourseName || e.CourseCode || b.CourseCode || "Basic Rock Climbing").toString().toUpperCase();
+                    const isCamping = courseNameRaw.includes("CAMP");
+                    const isTrekking = courseNameRaw.includes("TREK") || courseNameRaw.includes("SENIOR");
+                    const isPractice = courseNameRaw.includes("PRACTICE") || courseNameRaw.includes("ROPE");
+                    const isBasicRcc = !isCamping && !isTrekking && !isPractice;
+
+                    const courseYear = e.CourseYear || b.CourseYear || new Date().getFullYear();
+                    const regNo = e.RegistrationNumber || `REG-#${id}`;
+                    const regDateFormatted = e.RegistrationDate ? formatDateDisplay(e.RegistrationDate) : formatDateDisplay(new Date().toISOString());
+
+                    const totalFee = parseFloat(e.TotalCourseFee ?? b.TotalCourseFee ?? 4000) || 4000;
+                    let paidAmt = parseFloat(e.TotalPaid ?? e.PaidAmount ?? 0) || 0;
+                    if (paidAmt <= 0 && payments.length > 0) {
+                        paidAmt = payments.reduce((sum, py) => sum + (parseFloat(py.Amount) || 0), 0);
+                    }
+                    const balanceDue = Math.max(0, totalFee - paidAmt);
+
+                    const reportingDateText = formatOrdinalDate(b.CourseStartDate || e.CourseStartDate, `27th December ${courseYear}`);
+                    const returnDateText = formatOrdinalDate(b.CourseEndDate || e.CourseEndDate, `1st January ${parseInt(courseYear) + 1}`);
+
+                    const printWin = window.open("", "_blank", "width=950,height=900");
+                    if (!printWin) {
+                        toastr.warning("Pop-up blocked! Please allow pop-ups for this site to download/print the PDF form.", "Pop-up Blocked");
+                        return;
+                    }
+
+                    const docTitle = `${regNo}_${fullName.replace(/\s+/g, '_') || 'Participant'}_Registration_Form`;
+
+                    const htmlContent = `<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>${escapeHtml(docTitle)}</title>
+    <style>
+        @page { size: A4 portrait; margin: 0; }
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        body, html { margin: 0; padding: 0; background: #525659; font-family: "Times New Roman", Times, Georgia, serif; color: #000000; line-height: 1.3; }
+        .top-toolbar { position: sticky; top: 0; z-index: 9999; background: #1e293b; color: #fff; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; font-family: 'Segoe UI', Arial, sans-serif; box-shadow: 0 2px 10px rgba(0,0,0,0.4); }
+        .top-toolbar .btn-print { background: #b08b45; color: #111; border: none; padding: 8px 18px; border-radius: 6px; font-weight: 700; font-size: 14px; cursor: pointer; }
+        .top-toolbar .btn-close-win { background: transparent; color: #cbd5e1; border: 1px solid #64748b; padding: 7px 14px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer; margin-left: 8px; }
+        .page-container { width: 210mm; min-height: 297mm; margin: 16px auto; background: #ffffff; padding: 12mm 15mm; position: relative; box-shadow: 0 4px 20px rgba(0,0,0,0.35); }
+        .page-break { page-break-before: always !important; break-before: page !important; }
+        .form-header { display: flex; align-items: flex-start; gap: 18px; margin-bottom: 12px; }
+        .header-logo-wrap { flex-shrink: 0; width: 82px; text-align: center; }
+        .header-logo-wrap img { width: 82px; height: 82px; object-fit: contain; display: block; }
+        .header-details-wrap { flex-grow: 1; }
+        .org-name { font-size: 34px; font-weight: bold; margin: 0 0 2px 0; color: #000; line-height: 1.1; }
+        .org-address, .org-contact { font-size: 14.5px; margin: 0 0 2px 0; color: #111; }
+        .org-contact { margin-bottom: 8px; }
+        .doc-title-row { display: flex; justify-content: space-between; align-items: center; }
+        .doc-title { font-size: 24px; font-weight: bold; margin: 0; color: #000; line-height: 1.2; }
+        .reg-badge { font-family: Arial, sans-serif; font-size: 13px; font-weight: bold; background: #eaeffa; border: 1.5px solid #1a1a1a; padding: 3px 10px; border-radius: 3px; }
+        .minor-notice { font-size: 13.5px; color: #111; margin: 8px 0 12px 0; }
+        .form-row { display: flex; align-items: center; margin-bottom: 8px; font-size: 15px; }
+        .field-label { font-size: 15px; font-weight: 500; color: #000; white-space: nowrap; margin-right: 6px; }
+        .sub-desc { font-size: 12px; font-weight: normal; }
+        .form-box { background-color: #eaeffa !important; border: 1.5px solid #1a1a1a !important; height: 27px; padding: 2px 6px; font-size: 14px; font-family: Arial, sans-serif; color: #000 !important; outline: none; border-radius: 2px; }
+        .flex-fill { flex: 1 1 auto; width: 100%; }
+        .text-center { text-align: center; }
+        .font-bold { font-weight: bold; }
+        .toggle-box { background-color: #eaeffa !important; border: 1.5px solid #1a1a1a !important; height: 27px; line-height: 24px; text-align: center; font-family: Arial, sans-serif; font-size: 13px; font-weight: 500; color: #111; border-radius: 2px; display: inline-block; }
+        .toggle-box.selected { background-color: #0d6efd !important; color: #ffffff !important; border-color: #0d6efd !important; font-weight: bold; }
+        .course-grid { display: grid; grid-template-columns: 1fr 1fr; row-gap: 6px; column-gap: 20px; flex-grow: 1; }
+        .course-option { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+        .course-check-box { width: 38px; height: 26px; background-color: #eaeffa !important; border: 1.5px solid #1a1a1a !important; border-radius: 2px; display: flex; align-items: center; justify-content: center; font-family: Arial, sans-serif; font-size: 16px; font-weight: bold; color: #000; flex-shrink: 0; }
+        .sig-container { display: flex; flex-direction: column; align-items: center; width: 250px; margin-left: auto; text-align: center; }
+        .sig-line { width: 100%; border-top: 1px solid #000; margin-bottom: 3px; }
+        .sig-desc { font-size: 12px; color: #111; line-height: 1.2; }
+        .blue-rule { border: none; border-top: 2px solid #007bff; margin: 12px 0 10px 0; }
+        .reg-confirmation-title { font-size: 14.5px; font-weight: bold; letter-spacing: 0.5px; margin-bottom: 4px; }
+        .fees-label { font-size: 15px; margin-bottom: 8px; }
+        .nb-notice { font-size: 15px; font-weight: bold; margin-top: 10px; }
+        .declaration-title { text-align: center; font-size: 22px; font-weight: bold; margin: 20px 0 15px 0; text-decoration: underline; }
+        .declaration-text { font-size: 14px; text-align: justify; line-height: 1.5; margin-bottom: 16px; font-style: italic; }
+        .dotted-line { border-bottom: 1px dotted #000; flex-grow: 1; height: 18px; margin: 0 4px; display: inline-block; }
+        .items-list { columns: 2; -webkit-columns: 2; column-gap: 30px; margin: 8px 0; padding-left: 18px; font-size: 13.5px; line-height: 1.4; }
+        .items-list li { margin-bottom: 4px; }
+        .online-payment-box { display: flex; align-items: center; justify-content: space-between; background-color: #e0f7fa !important; border: 1.5px solid #80deea !important; border-radius: 6px; padding: 10px 18px; margin: 12px 0; }
+        .info-highlight { padding: 8px 12px; margin: 10px 0; font-size: 13.5px; border-radius: 3px; line-height: 1.4; }
+        .info-highlight.yellow { background-color: #fff9c4 !important; border: 1px solid #fff176 !important; }
+        @media print {
+            body, html { background: #ffffff !important; }
+            .top-toolbar { display: none !important; }
+            .page-container { margin: 0 auto !important; box-shadow: none !important; width: 100% !important; min-height: 0 !important; padding: 10mm 15mm !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="top-toolbar">
+        <div>
+            <strong>${escapeHtml(fullName)}</strong> &bull; <span style="color:#fde047;">${escapeHtml(regNo)}</span>
+            <span style="font-size:12px; color:#cbd5e1; margin-left:10px;">(Select "Save as PDF" in the print destination to download PDF)</span>
+        </div>
+        <div>
+            <button type="button" class="btn-print" onclick="window.print()">Download / Save as PDF</button>
+            <button type="button" class="btn-close-win" onclick="window.close()">Close</button>
+        </div>
+    </div>
+
+    <!-- PAGE 1 -->
+    <div class="page-container">
+        <div class="form-header">
+            <div class="header-logo-wrap">
+                <img src="${_BaseURL}/Assets/images/logo.jpeg" onerror="this.src='${_BaseURL}/Assets/images/CCLogo1.png';" alt="Logo" />
+            </div>
+            <div class="header-details-wrap">
+                <h1 class="org-name">Climbers' Circle</h1>
+                <p class="org-address">1923 Chattra Samity, Raja Subodh Mullick Square, Kolkata-700013</p>
+                <p class="org-contact">climberscircle@gmail.com &nbsp;I&nbsp; www.climberscircle.com</p>
+                <div class="doc-title-row">
+                    <h2 class="doc-title">Course Registration Form ${escapeHtml(String(courseYear))}</h2>
+                    <span class="reg-badge">Reg No: ${escapeHtml(regNo)}</span>
+                </div>
+            </div>
+        </div>
+
+        <p class="minor-notice">
+            Parents or guardian of minors must fill up and sign the form. (Please return to us as soon as possible.)
+        </p>
+
+        <div class="form-row">
+            <span class="field-label" style="min-width: 190px;">Name <span class="sub-desc">(in BLOCK Letters)</span></span>
+            <input type="text" class="form-box flex-fill" value="${escapeHtml(fullName.toUpperCase())}" readonly />
+        </div>
+
+        <div class="form-row">
+            <span class="field-label" style="min-width: 275px;">Father’s/ Mother’s Name <span class="sub-desc">(in BLOCK Letters)</span></span>
+            <input type="text" class="form-box flex-fill" value="${escapeHtml(parentName.toUpperCase())}" readonly />
+        </div>
+
+        <div class="form-row">
+            <span class="field-label" style="min-width: 70px;">Address</span>
+            <input type="text" class="form-box flex-fill" value="${escapeHtml(addr1)}" readonly />
+        </div>
+
+        <div class="form-row">
+            <span class="field-label" style="min-width: 70px;"></span>
+            <input type="text" class="form-box flex-fill" value="${escapeHtml(addr2)}" readonly />
+        </div>
+
+        <div class="form-row">
+            <span class="field-label">Candidate’s Contact No.</span>
+            <input type="text" class="form-box" style="width: 180px;" value="${escapeHtml(phone)}" readonly />
+            <span class="field-label" style="margin-left: 12px;">Guardian’s Contact No.</span>
+            <input type="text" class="form-box flex-fill" value="${escapeHtml(guardianPhone)}" readonly />
+        </div>
+
+        <div class="form-row">
+            <span class="field-label">Gender</span>
+            <input type="text" class="form-box" style="width: 75px;" value="${escapeHtml(gender)}" readonly />
+            <span class="field-label" style="margin-left: 10px;">Date of Birth</span>
+            <input type="text" class="form-box text-center" style="width: 115px;" value="${escapeHtml(dobDisplay)}" readonly />
+            <span class="field-label" style="margin-left: 10px;">Age</span>
+            <input type="text" class="form-box text-center" style="width: 55px;" value="${escapeHtml(String(calcAge))}" readonly />
+            <span class="field-label" style="margin-left: 10px;">Blood Group</span>
+            <input type="text" class="form-box flex-fill text-center" style="max-width: 90px;" value="${escapeHtml(bloodGroup)}" readonly />
+        </div>
+
+        <div class="form-row">
+            <span class="field-label">Profession</span>
+            <input type="text" class="form-box" style="width: 240px;" value="${escapeHtml(profession)}" readonly />
+            <span class="field-label" style="margin-left: 15px;">Email</span>
+            <input type="text" class="form-box flex-fill" value="${escapeHtml(email)}" readonly />
+        </div>
+
+        <div class="form-row">
+            <span class="field-label">Mother Tongue</span>
+            <input type="text" class="form-box" style="width: 95px;" value="${escapeHtml(motherTongue)}" readonly />
+            <span class="field-label" style="margin-left: 15px;">Food Habit</span>
+            <div class="toggle-box ${!isNonVeg ? 'selected' : ''}" style="width: 65px;">Veg</div>
+            <div class="toggle-box ${isNonVeg ? 'selected' : ''}" style="width: 75px; margin-left: 6px;">Non-Veg</div>
+            <span class="field-label" style="margin-left: 15px;">Weight</span>
+            <input type="text" class="form-box text-center" style="width: 110px;" value="${escapeHtml(weight)}" readonly />
+            <span class="field-label" style="margin-left: 4px;">Kg.</span>
+        </div>
+
+        <div class="form-row">
+            <span class="field-label">Height</span>
+            <input type="text" class="form-box text-center" style="width: 75px;" value="${escapeHtml(String(heightFt))}" readonly />
+            <span class="field-label" style="margin-left: 4px; margin-right: 8px;">ft</span>
+            <input type="text" class="form-box text-center" style="width: 75px;" value="${escapeHtml(String(heightIn))}" readonly />
+            <span class="field-label" style="margin-left: 4px;">inch</span>
+        </div>
+
+        <div class="form-row">
+            <span class="field-label">Physical Problem (if any)</span>
+            <input type="text" class="form-box flex-fill text-center" style="font-weight: bold; color: #333; font-size: 13px;" value="${escapeHtml(physicalProblem)}" readonly />
+        </div>
+
+        <div class="form-row">
+            <span class="field-label flex-fill">Previous Experience in Camping/ Rock Climbing/ Mountaineering/ Trekking</span>
+            <div class="toggle-box ${hasPrevExp ? 'selected' : ''}" style="width: 48px;">Yes</div>
+            <div class="toggle-box ${!hasPrevExp ? 'selected' : ''}" style="width: 48px; margin-left: 6px;">No</div>
+        </div>
+
+        <div class="form-row" style="align-items: flex-start; margin-top: 6px;">
+            <span class="field-label" style="min-width: 145px; padding-top: 4px;">Course applied For</span>
+            <div class="course-grid">
+                <div class="course-option">
+                    <div class="course-check-box">${isCamping ? '&#10003;' : ''}</div>
+                    <span>Adventure Camping</span>
+                </div>
+                <div class="course-option">
+                    <div class="course-check-box">${isBasicRcc ? '&#10003;' : ''}</div>
+                    <span>Basic Rock Climbing</span>
+                </div>
+                <div class="course-option">
+                    <div class="course-check-box">${isTrekking ? '&#10003;' : ''}</div>
+                    <span>Trekking for Seniors</span>
+                </div>
+                <div class="course-option">
+                    <div class="course-check-box">${isPractice ? '&#10003;' : ''}</div>
+                    <span>Practice Rope</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="sig-container" style="margin-top: 14px; margin-bottom: 8px;">
+            <div class="sig-line"></div>
+            <div class="sig-desc">Signature of Participant and or Guardian<br>in case of a minor</div>
+        </div>
+
+        <hr class="blue-rule" />
+
+        <div class="reg-confirmation-title">REGISTRATION CONFIRMATION</div>
+        <div class="fees-label">Registration Fees | Rs. ${totalFee}</div>
+
+        <div class="form-row" style="margin-top: 6px;">
+            <span class="field-label">Minimum Advance Received</span>
+            <input type="text" class="form-box text-center font-bold" value="${paidAmt}/-" style="width: 200px; font-size: 15px;" readonly />
+            <span class="field-label" style="margin-left: 25px;">Balance Payable</span>
+            <input type="text" class="form-box text-center font-bold" style="width: 110px;" value="${balanceDue}/-" readonly />
+        </div>
+
+        <div class="nb-notice">NB: In case of cancellation advance payment will not be refunded.</div>
+
+        <div class="sig-container" style="margin-top: 26px;">
+            <div class="sig-line" style="width: 260px;"></div>
+            <div class="sig-desc">Signature of Club Official</div>
+        </div>
+    </div>
+
+    <!-- PAGE 2 -->
+    <div class="page-container page-break">
+        <div class="declaration-title">DECLARATION FORM</div>
+        <p class="declaration-text">
+            I agree to follow the discipline, rules, and instructions of the organizing authorities. Incommensurate with the inherent risks, hazards, and dangers associated with outdoor activities in which I will engage, I confirm that I am physically and mentally capable of participating in such activity. My participation is voluntary and I will assume responsibility for personal injury, accidents, illness, and damage to or loss of personal property as the result of any incident or accident that case may be. I will not hold the organizers responsible for any injury or accident beyond their control.
+        </p>
+
+        <div class="form-row" style="margin: 14px 0; font-style: italic;">
+            <span>I,</span>
+            <div class="dotted-line" style="font-weight: bold; text-align: center; color: #000; font-style: normal;">${escapeHtml(fullName.toUpperCase())}</div>
+            <span>(full name in capital letter)</span>
+        </div>
+        <p style="font-style: italic; margin-top: 6px;">hereby declare that I have read the above form carefully and understood the same.</p>
+
+        <div class="sig-container" style="margin-top: 20px;">
+            <div class="sig-line" style="width: 240px;"></div>
+            <div class="sig-desc" style="font-style: italic;">Participant’s Signature</div>
+        </div>
+
+        <div class="form-row" style="margin-top: 15px; width: 45%; font-style: italic;">
+            <span>Date:</span>
+            <div class="dotted-line" style="padding-left: 10px;">${escapeHtml(regDateFormatted)}</div>
+        </div>
+        <div class="form-row" style="margin-top: 8px; width: 45%; font-style: italic;">
+            <span>Place:</span>
+            <div class="dotted-line" style="padding-left: 10px;">Kolkata</div>
+        </div>
+
+        <div style="font-size: 15px; font-weight: bold; line-height: 1.5; margin-top: 20px; border-left: 3px solid #000; padding-left: 10px;">
+            NB: We are very strict in maintaining discipline. Our Rock climbing course is a serious rock climbing training program. There will be no personal free time. No scope for leisure or amusement. Mobile phones will not be allowed from 5:30 am till 9:30 pm during the course.
+        </div>
+
+        <h3 style="font-size: 18px; margin: 24px 0 10px 0; text-decoration: underline;">In Case of Emergency</h3>
+        <div class="form-row">
+            <span class="field-label" style="min-width: 140px;">Contact Name:</span>
+            <div class="dotted-line" style="padding-left: 10px; font-weight: bold;">${escapeHtml(emergName)}</div>
+        </div>
+        <div class="form-row">
+            <span class="field-label" style="min-width: 220px;">Relationship with participant:</span>
+            <div class="dotted-line" style="padding-left: 10px;">${escapeHtml(emergRel)}</div>
+        </div>
+        <div class="form-row">
+            <span class="field-label" style="min-width: 140px;">Contact Number:</span>
+            <div class="dotted-line" style="padding-left: 10px; font-weight: bold;">${escapeHtml(emergPhone)}</div>
+        </div>
+        <div class="form-row">
+            <span class="field-label" style="min-width: 140px;">Contact Address:</span>
+            <div class="dotted-line" style="padding-left: 10px;">${escapeHtml(emergAddr)}</div>
+        </div>
+    </div>
+
+    <!-- PAGE 3 -->
+    <div class="page-container page-break">
+        <h3 style="font-size: 18px; margin: 12px 0 6px 0; text-decoration: underline;">Important Details</h3>
+        <p style="font-size: 14px; margin-bottom: 6px;">List of items that you need to bring along with you:</p>
+
+        <ul class="items-list">
+            <li>One Rucksack / Bag</li>
+            <li>One Knapsack / Day-bag</li>
+            <li>Polythene sheet (2.5 m. long) <i>(only for Adventure Camping)</i></li>
+            <li>Foam mattress</li>
+            <li>Sleeping bag or single blanket</li>
+            <li>Two cotton shirts or ‘T’ shirts (Full sleeve)</li>
+            <li>Two cotton trousers / Track Pants</li>
+            <li>Undergarments</li>
+            <li>One full sleeve sweater</li>
+            <li>Windproof jacket / cheater</li>
+            <li>Woollen cap</li>
+            <li>Three pairs of cotton socks</li>
+            <li>Walking / Running shoes &amp; Slippers</li>
+            <li>One rice plate / mess tin</li>
+            <li>Spoon, Plastic Mug / Cup, water bottle</li>
+            <li>Toothpaste, brush, Soap &amp; Cold cream</li>
+            <li>Torch (with extra cell)</li>
+            <li>One exercise book or lightweight Diary &amp; Pen</li>
+            <li>Basic personal medicines</li>
+            <li>Safety pin, needle and thread</li>
+            <li>Mosquito repellent cream</li>
+        </ul>
+
+        <h3 style="font-size: 18px; margin: 20px 0 8px 0; text-decoration: underline;">Joining Details</h3>
+        <p style="font-size: 14px; line-height: 1.5; margin: 0 0 6px 0;">
+            Participants are requested to report to the Club officials in front of the Enquiry booth at <b>Howrah Station (New Complex)</b> &mdash; Contact Person: <b>Tanmay (9903416262) / Santosh (8337018081) / Prabir (9831002109)</b> on <b>${escapeHtml(reportingDateText)} at 10.00 PM</b> along with their luggage.
+        </p>
+        <p style="font-size: 14px; line-height: 1.5; margin: 0 0 6px 0;">
+            <b>Note:</b> No dinner will be provided on <b>${escapeHtml(reportingDateText)} (night)</b> by the Club.
+        </p>
+        <p style="font-size: 14px; line-height: 1.5; margin: 0 0 10px 0;">
+            <b>Date of return:</b> At Howrah Station on <b>${escapeHtml(returnDateText)} at approx. 4:30 AM</b>.
+        </p>
+
+        <div class="online-payment-box">
+            <div>
+                <div style="font-size: 15px; font-weight: bold; color: #006064; margin-bottom: 4px;">
+                    Online Payment (GPay / PhonePe / Any UPI)
+                </div>
+                <div style="font-size: 14.5px; font-weight: 600; color: #111;">Name: Dipta Bhandary</div>
+                <div style="font-size: 13.5px; color: #333; margin-top: 2px;">Number: <b>8420480075</b></div>
+                <div style="font-size: 13px; color: #444; margin-top: 2px;">UPI ID: <b>bhandarydipta-2@okicici</b></div>
+            </div>
+            <div style="text-align: center;">
+                <img src="${_BaseURL}/Assets/images/dipta_qr.jpg" alt="Dipta QR Code" style="width: 140px; height: 140px; object-fit: contain; border-radius: 6px; border: 1.5px solid #006064; background: #ffffff; padding: 4px; display: block;" />
+                <span style="font-size: 11px; color: #111; font-weight: bold; display: block; margin-top: 4px;">Scan &amp; Pay</span>
+            </div>
+        </div>
+        <div class="info-highlight yellow">
+            <b>Bank Transfer:</b> CLIMBERS CIRCLE &bull; PUNJAB NATIONAL BANK &bull; NEW MARKET BRANCH &bull; IFSC: <b>PUNB0009300</b> &bull; A/C NO: <b>0093000109098326</b>
+        </div>
+        <div class="info-highlight" style="margin-top:6px; border:1.5px solid #15803d; background:#f0fdf4; color:#14532d; padding:8px 12px; border-radius:6px; font-size:13px; line-height:1.45;">
+            <b>IMPORTANT (WhatsApp Payment Screenshot):</b> For <b>Adventure Camping</b> candidates, please send your payment screenshot on WhatsApp to <b>Prabir (9831002109)</b>. For <b>All Other Courses</b>, please send your payment screenshot on WhatsApp to <b>Dipta Bhandary (8420480075)</b>.
+        </div>
+    </div>
+
+    <script>
+        window.onload = function () {
+            setTimeout(function () { window.print(); }, 400);
+        };
+    <\/script>
+</body>
+</html>`;
+
+                    printWin.document.open();
+                    printWin.document.write(htmlContent);
+                    printWin.document.close();
+                },
+                error: function (xhr, status, error) {
+                    hideLoader();
+                    handleAjaxError(xhr, status, error);
+                }
             });
         }
 
