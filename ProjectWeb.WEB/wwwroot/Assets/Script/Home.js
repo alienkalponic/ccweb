@@ -354,51 +354,74 @@ $(document).ready(function () {
             }
         };
 
-        window.copyBankField = function (text, btnEl) {
+        window.copyTextToClipboard = function (text) {
             if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(text);
+                navigator.clipboard.writeText(text).catch(function () { });
+            } else {
+                const ta = document.createElement("textarea");
+                ta.value = text;
+                ta.style.position = "fixed";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand("copy"); } catch (e) { }
+                document.body.removeChild(ta);
             }
+        };
+
+        window.copyBankField = function (text, btnEl) {
+            window.copyTextToClipboard(text);
             if (btnEl) {
                 const origHtml = btnEl.innerHTML;
                 btnEl.innerHTML = '<i class="fa fa-check"></i> Copied';
                 setTimeout(function () { btnEl.innerHTML = origHtml; }, 1500);
+            } else if (typeof toastr !== "undefined") {
+                toastr.success("Copied: " + text, "Clipboard");
             }
         };
 
-        window.launchUpiDeepLink = function (pa, payeeName, appType) {
-            // Note: Do NOT pass &am= in the UPI intent link!
-            // Per NPCI / Axis Bank / GPay / PhonePe P2P deep-link security policy,
-            // any UPI intent link to a non-merchant VPA or Bank Account+IFSC with a pre-filled amount (&am=)
-            // is restricted or rejected with "You've exceeded the bank limit for this payment".
-            // Omitting &am= allows the user to enter ₹2,000+ directly inside GPay/PhonePe without any bank limit block.
-            const query = `pa=${pa}&pn=${encodeURIComponent(payeeName)}&cu=INR`;
-
+        // Direct App Launcher (WITHOUT `upi://pay?pa=...` deep-link parameters!)
+        // Reason: NPCI, PhonePe ("Your payment is declined for security reasons. Please try using a mobile number, UPI ID, or QR code")
+        // and GPay ("You've exceeded the bank limit for this payment") strictly block unsigned web-to-app `upi://pay` deep-links
+        // to personal/non-merchant UPI IDs (`@okicici`) and Bank IFSC VPAs (`@ifsc.npci`).
+        // By copying the UPI ID / Bank Account to clipboard and launching the PhonePe/GPay app home screen directly via package intent,
+        // the transaction is treated as a 100% native in-app transfer (allowing up to ₹1,00,000 without any security decline).
+        window.openNativePaymentAppHome = function (appType) {
             const ua = navigator.userAgent || '';
             const isAndroid = /Android/i.test(ua);
             const isIOS = /iPhone|iPad|iPod/i.test(ua);
 
             if (isAndroid) {
                 if (appType === 'phonepe') {
-                    window.location.href = `intent://pay?${query}#Intent;scheme=upi;package=com.phonepe.app;end`;
-                    return;
+                    window.location.href = 'intent://#Intent;package=com.phonepe.app;scheme=phonepe;end';
+                    return true;
                 } else if (appType === 'gpay') {
-                    window.location.href = `intent://pay?${query}#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end`;
-                    return;
+                    window.location.href = 'intent://#Intent;package=com.google.android.apps.nbu.paisa.user;scheme=tez;end';
+                    return true;
                 }
             } else if (isIOS) {
                 if (appType === 'phonepe') {
-                    window.location.href = `phonepe://pay?${query}`;
-                    return;
+                    window.location.href = 'phonepe://';
+                    return true;
                 } else if (appType === 'gpay') {
-                    window.location.href = `gpay://upi/pay?${query}`;
-                    return;
+                    window.location.href = 'tez://';
+                    return true;
                 }
             }
+            return false;
+        };
 
-            window.location.href = `upi://pay?${query}`;
+        window.copyAndOpenUpiApp = function (textToCopy, appType) {
+            window.copyTextToClipboard(textToCopy);
+            if (typeof toastr !== "undefined") {
+                toastr.success("UPI ID copied (" + textToCopy + ")! Paste it in the app to pay.", "Copied to Clipboard");
+            }
+            window.openNativePaymentAppHome(appType);
         };
 
         window.openUpiApp = function (appType) {
+            const upiId = 'bhandarydipta-2@okicici';
+            const mobileNo = '8420480075';
             const modeEl = document.getElementById('modalPayMode');
             if (modeEl) modeEl.value = 'UPI';
             const recEl = document.getElementById('modalPayReceiver');
@@ -410,10 +433,55 @@ $(document).ready(function () {
                     }
                 }
             }
-            window.launchUpiDeepLink('bhandarydipta-2@okicici', 'Dipta Bhandary', appType);
+
+            window.copyTextToClipboard(upiId);
+            const appName = appType === 'phonepe' ? 'PhonePe' : (appType === 'gpay' ? 'Google Pay (GPay)' : 'UPI App');
+
+            if (typeof Swal !== "undefined") {
+                Swal.fire({
+                    title: `Pay via ${appName}`,
+                    html: `
+                        <div style="text-align:left; font-size:13.5px; line-height:1.6; color:#1e293b;">
+                            <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:10px 12px; margin-bottom:12px; color:#166534; font-weight:600;">
+                                <i class="fa fa-check-circle"></i> UPI ID <b>${upiId}</b> has been copied to your clipboard!
+                            </div>
+                            <div style="margin-bottom:8px;"><b>Why paste manually?</b> Bank security blocks direct web payment links to personal UPI IDs. Paying inside ${appName} via Paste or QR Scan works smoothly without any limit error:</div>
+                            <ol style="padding-left:18px; margin:0 0 12px 0;">
+                                <li>Tap <b>Open ${appName}</b> below (or open ${appName} on your phone).</li>
+                                <li>Select <b>To UPI ID / Mobile Number</b> and <b>Paste</b> <code>${upiId}</code> (or enter mobile <b>${mobileNo}</b>).</li>
+                                <li>Or tap <b>Scan any QR</b> &rarr; <b>Upload from Gallery</b> using the downloaded QR code.</li>
+                            </ol>
+                            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                                <button type="button" onclick="window.copyTextToClipboard('${upiId}'); this.innerHTML='<i class=\\'fa fa-check\\'></i> UPI ID Copied';" style="background:#e2e8f0; border:1px solid #cbd5e1; color:#0f172a; font-size:12px; font-weight:700; padding:6px 10px; border-radius:6px; cursor:pointer;">
+                                    <i class="fa fa-copy"></i> Copy UPI ID (${upiId})
+                                </button>
+                                <button type="button" onclick="window.copyTextToClipboard('${mobileNo}'); this.innerHTML='<i class=\\'fa fa-check\\'></i> Number Copied';" style="background:#e2e8f0; border:1px solid #cbd5e1; color:#0f172a; font-size:12px; font-weight:700; padding:6px 10px; border-radius:6px; cursor:pointer;">
+                                    <i class="fa fa-phone"></i> Copy Mobile (${mobileNo})
+                                </button>
+                            </div>
+                        </div>
+                    `,
+                    icon: 'info',
+                    showCancelButton: true,
+                    confirmButtonColor: appType === 'phonepe' ? '#5f259f' : '#1a73e8',
+                    cancelButtonColor: '#64748b',
+                    confirmButtonText: `<i class="fa fa-external-link"></i> Open ${appName}`,
+                    cancelButtonText: 'Close'
+                }).then(function (result) {
+                    if (result.isConfirmed) {
+                        window.copyTextToClipboard(upiId);
+                        window.openNativePaymentAppHome(appType);
+                    }
+                });
+            } else {
+                window.openNativePaymentAppHome(appType);
+            }
         };
 
         window.openBankTransferUpiApp = function (appType) {
+            const acNo = '0093000109098326';
+            const ifsc = 'PUNB0009300';
+            const acName = 'CLIMBERS CIRCLE';
             const modeEl = document.getElementById('modalPayMode');
             if (modeEl) modeEl.value = 'BANK_TRANSFER';
             const recEl = document.getElementById('modalPayReceiver');
@@ -425,8 +493,55 @@ $(document).ready(function () {
                     }
                 }
             }
-            // NPCI standard UPI Bank Account + IFSC VPA format: <AccountNumber>@<IFSC>.ifsc.npci
-            window.launchUpiDeepLink('0093000109098326@PUNB0009300.ifsc.npci', 'CLIMBERS CIRCLE', appType);
+
+            window.copyTextToClipboard(acNo);
+
+            if (appType === 'copyall') {
+                if (typeof toastr !== "undefined") {
+                    toastr.success(`Account No (${acNo}) copied! IFSC: ${ifsc}`, "Bank Details Copied");
+                }
+                return;
+            }
+
+            const appName = appType === 'phonepe' ? 'PhonePe' : 'Google Pay (GPay)';
+            if (typeof Swal !== "undefined") {
+                Swal.fire({
+                    title: `Bank Transfer via ${appName}`,
+                    html: `
+                        <div style="text-align:left; font-size:13.5px; line-height:1.6; color:#1e293b;">
+                            <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:10px 12px; margin-bottom:12px; color:#166534; font-weight:600;">
+                                <i class="fa fa-check-circle"></i> A/C Number <b>${acNo}</b> has been copied to your clipboard!
+                            </div>
+                            <ol style="padding-left:18px; margin:0 0 12px 0;">
+                                <li>Tap <b>Open ${appName}</b> below.</li>
+                                <li>In ${appName}, tap <b>To Bank / Self A/C</b> &rarr; <b>Bank Transfer</b>.</li>
+                                <li>Select <b>Punjab National Bank</b>, paste A/C No: <b>${acNo}</b> and enter IFSC: <b>${ifsc}</b> (${acName}).</li>
+                            </ol>
+                            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                                <button type="button" onclick="window.copyTextToClipboard('${acNo}'); this.innerHTML='<i class=\\'fa fa-check\\'></i> A/C Copied';" style="background:#e2e8f0; border:1px solid #cbd5e1; color:#0f172a; font-size:12px; font-weight:700; padding:6px 10px; border-radius:6px; cursor:pointer;">
+                                    <i class="fa fa-copy"></i> Copy A/C (${acNo})
+                                </button>
+                                <button type="button" onclick="window.copyTextToClipboard('${ifsc}'); this.innerHTML='<i class=\\'fa fa-check\\'></i> IFSC Copied';" style="background:#e2e8f0; border:1px solid #cbd5e1; color:#0f172a; font-size:12px; font-weight:700; padding:6px 10px; border-radius:6px; cursor:pointer;">
+                                    <i class="fa fa-copy"></i> Copy IFSC (${ifsc})
+                                </button>
+                            </div>
+                        </div>
+                    `,
+                    icon: 'info',
+                    showCancelButton: true,
+                    confirmButtonColor: appType === 'phonepe' ? '#5f259f' : '#1a73e8',
+                    cancelButtonColor: '#64748b',
+                    confirmButtonText: `<i class="fa fa-external-link"></i> Open ${appName}`,
+                    cancelButtonText: 'Close'
+                }).then(function (result) {
+                    if (result.isConfirmed) {
+                        window.copyTextToClipboard(acNo);
+                        window.openNativePaymentAppHome(appType);
+                    }
+                });
+            } else {
+                window.openNativePaymentAppHome(appType);
+            }
         };
 
         window.closeCoursePaymentModal = function () {

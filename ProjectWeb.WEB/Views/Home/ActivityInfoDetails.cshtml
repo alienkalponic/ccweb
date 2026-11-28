@@ -713,12 +713,20 @@
 
             <!-- Modal for Enlarged QR Code -->
             <div id="qrModal" style="display:none; position:fixed; z-index:100001; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.85); align-items:center; justify-content:center;" onclick="this.style.display='none'">
-                <div style="background:#181818; border:2px solid #b08b45; border-radius:12px; padding:24px 28px; text-align:center; max-width:90%; position:relative; box-shadow:0 10px 40px rgba(0,0,0,0.8);" onclick="event.stopPropagation()">
+                <div style="background:#181818; border:2px solid #b08b45; border-radius:12px; padding:24px 28px; text-align:center; max-width:90%; width:380px; position:relative; box-shadow:0 10px 40px rgba(0,0,0,0.8);" onclick="event.stopPropagation()">
                     <button type="button" onclick="document.getElementById('qrModal').style.display='none'" style="position:absolute; top:8px; right:12px; background:none; border:none; color:#b08b45; font-size:26px; cursor:pointer; line-height:1;">&times;</button>
-                    <h4 style="color:#b08b45; margin:0 0 14px 0; font-size:18px; font-weight:700; text-transform:uppercase; letter-spacing:1px;"><i class="fa fa-qrcode"></i> Scan to Pay (UPI)</h4>
-                    <img src="~/Assets/images/dipta_qr.jpg" alt="Dipta UPI QR" style="max-width:320px; width:100%; height:auto; background:#ffffff; padding:10px; border-radius:8px; display:block; margin:0 auto; border:2px solid #b08b45;" />
-                    <p style="color:#ffffff; margin:14px 0 4px 0; font-size:16px; font-weight:700;">Dipta Bhandary &bull; 8420480075</p>
-                    <p style="color:#b08b45; margin:0; font-size:14px; font-weight:600;">UPI ID: bhandarydipta-2@okicici</p>
+                    <h4 style="color:#b08b45; margin:0 0 14px 0; font-size:18px; font-weight:700; text-transform:uppercase; letter-spacing:1px;"><i class="fa fa-qrcode"></i> Scan or Download QR to Pay</h4>
+                    <img src="~/Assets/images/dipta_qr.jpg" alt="Dipta UPI QR" style="max-width:290px; width:100%; height:auto; background:#ffffff; padding:10px; border-radius:8px; display:block; margin:0 auto; border:2px solid #b08b45;" />
+                    <p style="color:#ffffff; margin:12px 0 2px 0; font-size:16px; font-weight:700;">Dipta Bhandary &bull; 8420480075</p>
+                    <p style="color:#b08b45; margin:0 0 12px 0; font-size:13.5px; font-weight:600;">UPI ID: bhandarydipta-2@okicici</p>
+                    <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-bottom:10px;">
+                        <a href="~/Assets/images/dipta_qr.jpg" download="ClimbersCircle_Dipta_UPI_QR.jpg" style="background:linear-gradient(135deg, #c59f54 0%, #9b7832 100%); color:#111; font-size:12px; font-weight:700; padding:7px 14px; border-radius:6px; text-decoration:none; display:inline-flex; align-items:center; gap:5px;">
+                            <i class="fa fa-download"></i> Download QR
+                        </a>
+                        <button type="button" onclick="copyBankField('bhandarydipta-2@okicici', this)" style="background:rgba(255,255,255,0.08); border:1px solid rgba(176,139,69,0.5); color:#e2c178; font-size:12px; font-weight:700; padding:7px 12px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+                            <i class="fa fa-copy"></i> Copy UPI ID
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -792,18 +800,22 @@
                                                 <i class="fa fa-mobile"></i> Online UPI Payment
                                             </div>
                                             <div>Account Name: <b style="color:#fff;">Dipta Bhandary</b></div>
-                                            <div>Mobile: <b style="color:#fff;">8420480075</b> <button type="button" onclick="copyBankField('8420480075', this)" title="Copy Mobile Number" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#e2c178; font-size:10px; padding:1px 6px; border-radius:4px; cursor:pointer; margin-left:4px;"><i class="fa fa-copy"></i> Copy</button></div>
-                                            <div>UPI ID: <a href="upi://pay?pa=bhandarydipta-2@okicici&pn=Dipta%20Bhandary&cu=INR" onclick="openUpiApp('any'); return false;" style="color:#e2c178; cursor:pointer; text-decoration:underline; font-weight:700;" title="Tap to pay via UPI App">bhandarydipta-2@okicici</a> <button type="button" onclick="copyBankField('bhandarydipta-2@okicici', this)" title="Copy UPI ID" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#e2c178; font-size:10px; padding:1px 6px; border-radius:4px; cursor:pointer; margin-left:4px;"><i class="fa fa-copy"></i> Copy</button></div>
+                                            <div>
+                                                Mobile: <b style="color:#fff;">8420480075</b>
+                                                <button type="button" onclick="copyBankField('8420480075', this)" title="Copy Mobile Number" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#e2c178; font-size:10px; padding:1px 6px; border-radius:4px; cursor:pointer; margin-left:4px;">
+                                                    <i class="fa fa-copy"></i> Copy
+                                                </button>
+                                            </div>
+                                            <div>
+                                                UPI ID: <b style="color:#e2c178; cursor:pointer;" onclick="copyBankField('bhandarydipta-2@okicici')" title="Click to copy UPI ID">bhandarydipta-2@okicici</b>
+                                                <button type="button" onclick="copyBankField('bhandarydipta-2@okicici', this)" title="Copy UPI ID" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#e2c178; font-size:10px; padding:1px 6px; border-radius:4px; cursor:pointer; margin-left:4px;">
+                                                    <i class="fa fa-copy"></i> Copy
+                                                </button>
+                                            </div>
                                             <div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:6px;">
-                                                <button type="button" onclick="openUpiApp('phonepe')" style="background:#5f259f; border:1px solid #7c3aed; color:#ffffff; font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
-                                                    <i class="fa fa-mobile"></i> PhonePe
-                                                </button>
-                                                <button type="button" onclick="openUpiApp('gpay')" style="background:#1a73e8; border:1px solid #3b82f6; color:#ffffff; font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
-                                                    <i class="fa fa-google"></i> GPay
-                                                </button>
-                                                <button type="button" onclick="openUpiApp('any')" style="background:linear-gradient(135deg, #c59f54 0%, #9b7832 100%); border:none; color:#111; font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
-                                                    <i class="fa fa-external-link"></i> Any UPI
-                                                </button>
+                                                <a href="~/Assets/images/dipta_qr.jpg" download="ClimbersCircle_Dipta_UPI_QR.jpg" style="background:linear-gradient(135deg, #c59f54 0%, #9b7832 100%); border:none; color:#111; font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:4px;" title="Download QR Code to scan from Gallery in PhonePe / GPay">
+                                                    <i class="fa fa-download"></i> Download QR
+                                                </a>
                                             </div>
                                         </div>
                                         <div style="text-align:center; flex-shrink:0;">
@@ -830,17 +842,6 @@
                                             IFSC Code: <b style="color:#e2c178;">PUNB0009300</b>
                                             <button type="button" onclick="copyBankField('PUNB0009300', this)" title="Copy IFSC Code" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#e2c178; font-size:10px; padding:1px 6px; border-radius:4px; cursor:pointer; margin-left:4px;">
                                                 <i class="fa fa-copy"></i> Copy
-                                            </button>
-                                        </div>
-                                        <div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:6px;">
-                                            <button type="button" onclick="openBankTransferUpiApp('phonepe')" style="background:#5f259f; border:1px solid #7c3aed; color:#ffffff; font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;" title="Direct Bank Transfer via PhonePe">
-                                                <i class="fa fa-mobile"></i> PhonePe
-                                            </button>
-                                            <button type="button" onclick="openBankTransferUpiApp('gpay')" style="background:#1a73e8; border:1px solid #3b82f6; color:#ffffff; font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;" title="Direct Bank Transfer via GPay">
-                                                <i class="fa fa-google"></i> GPay
-                                            </button>
-                                            <button type="button" onclick="openBankTransferUpiApp('any')" style="background:linear-gradient(135deg, #c59f54 0%, #9b7832 100%); border:none; color:#111; font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;" title="Direct Bank Transfer via any UPI App">
-                                                <i class="fa fa-university"></i> Bank via UPI
                                             </button>
                                         </div>
                                     </div>
