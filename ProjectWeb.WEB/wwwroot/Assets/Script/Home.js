@@ -366,10 +366,12 @@ $(document).ready(function () {
         };
 
         window.launchUpiDeepLink = function (pa, payeeName, appType) {
-            const amtInput = document.getElementById('modalPayAmount');
-            const rawAmt = amtInput ? parseFloat(amtInput.value) : 2000;
-            const amt = (rawAmt && rawAmt >= 2000) ? rawAmt.toFixed(2) : '2000.00';
-            const query = `pa=${pa}&pn=${encodeURIComponent(payeeName)}&am=${amt}&cu=INR&tn=${encodeURIComponent('Climbers Circle Course Fee')}`;
+            // Note: Do NOT pass &am= in the UPI intent link!
+            // Per NPCI / Axis Bank / GPay / PhonePe P2P deep-link security policy,
+            // any UPI intent link to a non-merchant VPA or Bank Account+IFSC with a pre-filled amount (&am=)
+            // is restricted or rejected with "You've exceeded the bank limit for this payment".
+            // Omitting &am= allows the user to enter ₹2,000+ directly inside GPay/PhonePe without any bank limit block.
+            const query = `pa=${pa}&pn=${encodeURIComponent(payeeName)}&cu=INR`;
 
             const ua = navigator.userAgent || '';
             const isAndroid = /Android/i.test(ua);
