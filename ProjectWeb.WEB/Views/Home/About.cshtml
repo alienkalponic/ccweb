@@ -1,10 +1,10 @@
-@model ProjectWeb.Domain.Model.MultipleModel
+﻿@model ProjectWeb.Domain.Model.MultipleModel
 @inject IConfiguration Configuration
 @{
     ViewData["Title"] = "About-us";
     Layout = "~/Views/Shared/_Layout.cshtml";
     string imagePath = Url.Content("~/");
-    var projectApiUrl = Configuration.GetSection("ServiceUrls")["ProjectAPI"];
+    var projectApiUrl = (Context.Request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || Context.Request.Host.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ? Configuration.GetSection("ServiceUrls")["ProjectAPI"] : Configuration.GetSection("LiveServerServiceUrls")["ProjectAPI"]);
 }
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@9/swiper-bundle.min.css" />
 <style>
@@ -367,7 +367,7 @@
                         <div>
                             <h2>Where Effort Meets the Summit</h2>
                             <p>
-                                Surrounded by snow-covered peaks, the expedition team comes together to mark a significant milestone—an expression of resilience, unity, and the pursuit of high-altitude exploration.
+                                Surrounded by snow-covered peaks, the expedition team comes together to mark a significant milestoneâ€”an expression of resilience, unity, and the pursuit of high-altitude exploration.
                             </p>
                             <a></a>
                         </div>
@@ -377,7 +377,7 @@
                         <div>
                             <h2>Vibrance Amid the Mountains</h2>
                             <p>
-                                Set within lush green terrain, the expedition team’s colorful gear stands out as they carefully negotiate steep slopes, reflecting focus, coordination, and resilience at high altitude.
+                                Set within lush green terrain, the expedition teamâ€™s colorful gear stands out as they carefully negotiate steep slopes, reflecting focus, coordination, and resilience at high altitude.
                             </p>
                             <a></a>
                         </div>

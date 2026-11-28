@@ -1,4 +1,4 @@
-@{
+﻿@{
     ViewData["Title"] = "Payment Management";
     Layout = "~/Views/Shared/Admin_Layout.cshtml";
 }
@@ -7,7 +7,7 @@
 @inject IConfiguration Configuration
 @{
     var ROLE_NAME = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Role)?.Value;
-    var projectApiUrl = Configuration.GetSection("ServiceUrls")["ProjectAPI"];
+    var projectApiUrl = (Context.Request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || Context.Request.Host.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ? Configuration.GetSection("ServiceUrls")["ProjectAPI"] : Configuration.GetSection("LiveServerServiceUrls")["ProjectAPI"]);
 }
 
 @section Styles {
@@ -165,7 +165,7 @@
                                 <th style="min-width: 110px;">Reg No</th>
                                 <th style="min-width: 160px;">Participant Name</th>
                                 <th style="min-width: 160px;">Course & Batch</th>
-                                <th style="min-width: 110px;" class="text-end">Amount (₹)</th>
+                                <th style="min-width: 110px;" class="text-end">Amount (â‚¹)</th>
                                 <th style="min-width: 100px;" class="text-center">Mode</th>
                                 <th style="min-width: 130px;">Receiver</th>
                                 <th style="min-width: 140px;">Txn Ref / Cheque</th>
@@ -224,7 +224,7 @@
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Payment Amount (₹) <span class="text-danger">*</span></label>
+                            <label class="form-label fw-semibold">Payment Amount (â‚¹) <span class="text-danger">*</span></label>
                             <input type="number" step="0.01" min="0.01" class="form-control" id="editpay_Amount" placeholder="Enter amount" required />
                         </div>
 

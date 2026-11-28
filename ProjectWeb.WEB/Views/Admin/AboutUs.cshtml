@@ -1,4 +1,4 @@
-@{
+﻿@{
     ViewData["Title"] = "About Page Management";
     Layout = "~/Views/Shared/Admin_Layout.cshtml";
 }
@@ -8,7 +8,7 @@
 @inject IConfiguration Configuration
 @{
     var ROLE_NAME = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Role)?.Value;
-    var projectApiUrl = Configuration.GetSection("ServiceUrls")["ProjectAPI"];
+    var projectApiUrl = (Context.Request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || Context.Request.Host.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ? Configuration.GetSection("ServiceUrls")["ProjectAPI"] : Configuration.GetSection("LiveServerServiceUrls")["ProjectAPI"]);
 }
 @section Styles {
     <!-- Quill.js Snow Theme -->
@@ -340,7 +340,7 @@
                         </ul>
 
                         <div class="tab-content" id="aboutPageFormTabContent">
-                            <!-- Section 1 — Basic Page Information -->
+                            <!-- Section 1 â€” Basic Page Information -->
                             <div class="tab-pane fade show active" id="tab-basic" role="tabpanel">
                                 <div class="row g-3">
                                     <div class="col-md-6 col-sm-12 mb-3">
@@ -360,7 +360,7 @@
                                 </div>
                             </div>
 
-                            <!-- Section 2 — Hero Section -->
+                            <!-- Section 2 â€” Hero Section -->
                             <div class="tab-pane fade" id="tab-hero" role="tabpanel">
                                 <div class="row g-3">
                                     <div class="col-md-6 col-sm-12 mb-3">
@@ -383,7 +383,7 @@
                                 </div>
                             </div>
 
-                            <!-- Section 3 — History -->
+                            <!-- Section 3 â€” History -->
                             <div class="tab-pane fade" id="tab-history" role="tabpanel">
                                 <div class="row g-3">
                                     <div class="col-md-12 mb-3">
@@ -398,7 +398,7 @@
                                 </div>
                             </div>
 
-                            <!-- Section 4 — Map / Location -->
+                            <!-- Section 4 â€” Map / Location -->
                             <div class="tab-pane fade" id="tab-map" role="tabpanel">
                                 <div class="row g-3">
                                     <div class="col-md-6 col-sm-12 mb-3">
@@ -420,7 +420,7 @@
                                 </div>
                             </div>
 
-                            <!-- Section 5 — About Page Sections (Dynamic Repeater) -->
+                            <!-- Section 5 â€” About Page Sections (Dynamic Repeater) -->
                             <div class="tab-pane fade" id="tab-sections" role="tabpanel">
                                 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                                     <h5 class="mb-0 fw-bold">Dynamic Sections</h5>
@@ -433,7 +433,7 @@
                                 </div>
                             </div>
 
-                            <!-- Section 6 — About Details (Dynamic Repeater) -->
+                            <!-- Section 6 â€” About Details (Dynamic Repeater) -->
                             <div class="tab-pane fade" id="tab-details" role="tabpanel">
                                 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                                     <h5 class="mb-0 fw-bold">About Details Repeater</h5>
@@ -446,7 +446,7 @@
                                 </div>
                             </div>
 
-                            <!-- Section 7 — About People (Dynamic Repeater) -->
+                            <!-- Section 7 â€” About People (Dynamic Repeater) -->
                             <div class="tab-pane fade" id="tab-people" role="tabpanel">
                                 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                                     <h5 class="mb-0 fw-bold">About People Repeater</h5>

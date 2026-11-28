@@ -1,10 +1,10 @@
-@model ProjectWeb.Domain.Model.MultipleModel
+﻿@model ProjectWeb.Domain.Model.MultipleModel
 @inject IConfiguration Configuration
 @{
     ViewData["Title"] = "Expedition Albums & Social Feeds";
     Layout = "~/Views/Shared/_Layout.cshtml";
     string imagePath = Url.Content("~/");
-    var projectApiUrl = Configuration.GetSection("ServiceUrls")["ProjectAPI"];
+    var projectApiUrl = (Context.Request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || Context.Request.Host.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ? Configuration.GetSection("ServiceUrls")["ProjectAPI"] : Configuration.GetSection("LiveServerServiceUrls")["ProjectAPI"]);
     var instaToken = ViewBag.InstagramAccessToken as string ?? "";
 }
 
@@ -273,7 +273,7 @@
                             </div>
                         </div>
                         <div class="insta-caption">
-                            Golden hour at 18,000 ft summit camp. Preparation is everything when facing high altitude peaks! 🏔️✨
+                            Golden hour at 18,000 ft summit camp. Preparation is everything when facing high altitude peaks! ðŸ”ï¸âœ¨
                             <div class="insta-hashtags">#ClimbersCircle #Himalayas #SummitMoment</div>
                         </div>
                     </div>
@@ -293,7 +293,7 @@
                             </div>
                         </div>
                         <div class="insta-caption">
-                            Tackling challenging overhang routes during weekend rock climbing practice sessions. 🧗‍♂️💪
+                            Tackling challenging overhang routes during weekend rock climbing practice sessions. ðŸ§—â€â™‚ï¸ðŸ’ª
                             <div class="insta-hashtags">#RockClimbing #Bouldering #ClimbingLife</div>
                         </div>
                     </div>
@@ -313,7 +313,7 @@
                             </div>
                         </div>
                         <div class="insta-caption">
-                            Young adventurers mastering tent pitching and wilderness survival skills at our Annual Summer Camp! 🏕️🌲
+                            Young adventurers mastering tent pitching and wilderness survival skills at our Annual Summer Camp! ðŸ•ï¸ðŸŒ²
                             <div class="insta-hashtags">#SummerCamp #WildernessSkills #YouthAdventure</div>
                         </div>
                     </div>
@@ -333,7 +333,7 @@
                             </div>
                         </div>
                         <div class="insta-caption">
-                            Crossing snowy mountain passes in remote Himalayan valleys. Pure tranquility and rugged nature. ❄️🏔️
+                            Crossing snowy mountain passes in remote Himalayan valleys. Pure tranquility and rugged nature. â„ï¸ðŸ”ï¸
                             <div class="insta-hashtags">#HighAltitudeTrek #HimalayanPass #MountainLove</div>
                         </div>
                     </div>
@@ -369,11 +369,11 @@
                         </div>
                         <div class="fb-author-info">
                             <h4>Climbers' Circle <i class="fa-solid fa-circle-check fb-verified-icon"></i></h4>
-                            <p>Posted 2 hours ago • <i class="fa-solid fa-earth-americas"></i></p>
+                            <p>Posted 2 hours ago â€¢ <i class="fa-solid fa-earth-americas"></i></p>
                         </div>
                     </div>
                     <div class="fb-post-content">
-                        📢 <strong>ADMISSION OPEN:</strong> Registrations are now live for the 2026 Annual Basic Mountaineering & Rock Climbing Course! Limited seats. Learn rope techniques, safety protocols, and physical conditioning from certified instructors.
+                        ðŸ“¢ <strong>ADMISSION OPEN:</strong> Registrations are now live for the 2026 Annual Basic Mountaineering & Rock Climbing Course! Limited seats. Learn rope techniques, safety protocols, and physical conditioning from certified instructors.
                     </div>
                     <div class="fb-post-image">
                         <img src="/Assets/GalleryDetails/course3.jpg" alt="Course Announcement">
@@ -393,11 +393,11 @@
                         </div>
                         <div class="fb-author-info">
                             <h4>Climbers' Circle <i class="fa-solid fa-circle-check fb-verified-icon"></i></h4>
-                            <p>Posted 1 day ago • <i class="fa-solid fa-earth-americas"></i></p>
+                            <p>Posted 1 day ago â€¢ <i class="fa-solid fa-earth-americas"></i></p>
                         </div>
                     </div>
                     <div class="fb-post-content">
-                        🏔️ <strong>EXPEDITION UPDATE:</strong> Huge congratulations to our team members for successfully completing the Himalayan Summit Expedition! Check out the full photo album in our archives.
+                        ðŸ”ï¸ <strong>EXPEDITION UPDATE:</strong> Huge congratulations to our team members for successfully completing the Himalayan Summit Expedition! Check out the full photo album in our archives.
                     </div>
                     <div class="fb-post-image">
                         <img src="/Assets/GalleryDetails/exp7.jpg" alt="Summit Expedition Update">
@@ -417,11 +417,11 @@
                         </div>
                         <div class="fb-author-info">
                             <h4>Climbers' Circle <i class="fa-solid fa-circle-check fb-verified-icon"></i></h4>
-                            <p>Posted 3 days ago • <i class="fa-solid fa-earth-americas"></i></p>
+                            <p>Posted 3 days ago â€¢ <i class="fa-solid fa-earth-americas"></i></p>
                         </div>
                     </div>
                     <div class="fb-post-content">
-                        🏕️ Highlights from our Summer Adventure Camp with young climbers practicing knot work, map reading, and outdoor endurance!
+                        ðŸ•ï¸ Highlights from our Summer Adventure Camp with young climbers practicing knot work, map reading, and outdoor endurance!
                     </div>
                     <div class="fb-post-image">
                         <img src="/Assets/GalleryDetails/ssummer5.jpg" alt="Summer Camp Update">

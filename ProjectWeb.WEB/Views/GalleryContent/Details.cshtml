@@ -1,4 +1,4 @@
-@model ProjectWeb.Domain.Model.MultipleModel
+﻿@model ProjectWeb.Domain.Model.MultipleModel
 @inject IConfiguration Configuration
 @{
     var parentGallery = Model?.AchievementDetailsGalleryDtos;
@@ -34,7 +34,7 @@
         
     Layout = "~/Views/Shared/_Layout.cshtml";
     string imagePath = Url.Content("~/");
-    var projectApiUrl = Configuration.GetSection("ServiceUrls")["ProjectAPI"] ?? "";
+    var projectApiUrl = (Context.Request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || Context.Request.Host.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ? Configuration.GetSection("ServiceUrls")["ProjectAPI"] : Configuration.GetSection("LiveServerServiceUrls")["ProjectAPI"]) ?? "";
     if (projectApiUrl.EndsWith("/"))
     {
         projectApiUrl = projectApiUrl.TrimEnd('/');

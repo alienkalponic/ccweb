@@ -1,4 +1,4 @@
-@model ProjectWeb.Domain.Model.MultipleModel
+﻿@model ProjectWeb.Domain.Model.MultipleModel
 @inject IConfiguration Configuration
 @{
     var dto = Model?.AchievementDetailsGalleryDtos;
@@ -72,7 +72,7 @@
     ViewData["Title"] = pageTitle;
     Layout = "~/Views/Shared/_Layout.cshtml";
     
-    var projectApiUrl = Configuration.GetSection("ServiceUrls")["ProjectAPI"] ?? "";
+    var projectApiUrl = (Context.Request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || Context.Request.Host.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ? Configuration.GetSection("ServiceUrls")["ProjectAPI"] : Configuration.GetSection("LiveServerServiceUrls")["ProjectAPI"]) ?? "";
     if (projectApiUrl.EndsWith("/"))
     {
         projectApiUrl = projectApiUrl.TrimEnd('/');
@@ -125,7 +125,7 @@
                     <img src="@Url.Content("~/Assets/images/CCLogo.png")" alt="Logo" class="print-doc-logo" />
                     <div>
                         <div class="print-doc-org">CLIMBERS' CIRCLE</div>
-                        <div class="print-doc-tagline">Built on Rock, Proven in the Mountains — A Legacy Carved Over Fifty Years</div>
+                        <div class="print-doc-tagline">Built on Rock, Proven in the Mountains â€” A Legacy Carved Over Fifty Years</div>
                     </div>
                 </div>
                 <div class="print-doc-meta">

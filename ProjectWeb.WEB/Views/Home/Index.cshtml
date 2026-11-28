@@ -1,9 +1,9 @@
-@model ProjectWeb.Domain.Model.MultipleModel
+﻿@model ProjectWeb.Domain.Model.MultipleModel
 @inject IConfiguration Configuration
 @{
     ViewData["Title"] = "Home Page";
 	string imagePath = Url.Content("~/");
-	var projectApiUrl = Configuration.GetSection("ServiceUrls")["ProjectAPI"];
+	var projectApiUrl = (Context.Request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || Context.Request.Host.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ? Configuration.GetSection("ServiceUrls")["ProjectAPI"] : Configuration.GetSection("LiveServerServiceUrls")["ProjectAPI"]);
 	var isFirst = true;
 }
 <!--===================banner=====================-->

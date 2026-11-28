@@ -1,10 +1,10 @@
-@model ProjectWeb.Domain.Model.MultipleModel
+﻿@model ProjectWeb.Domain.Model.MultipleModel
 @inject IConfiguration Configuration
 @{
     ViewData["Title"] = "Activity Details | Climbers' Circle";
     Layout = "~/Views/Shared/_Layout.cshtml";
     string imagePath = Url.Content("~/");
-    var projectApiUrl = Configuration.GetSection("ServiceUrls")["ProjectAPI"];
+    var projectApiUrl = (Context.Request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || Context.Request.Host.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ? Configuration.GetSection("ServiceUrls")["ProjectAPI"] : Configuration.GetSection("LiveServerServiceUrls")["ProjectAPI"]);
 }
 
 <link rel="stylesheet" href="~/Assets/Css/activity-details.css" asp-append-version="true" />
@@ -55,7 +55,7 @@
                     </div>
                     <div class="info-card">
                         <h3>Participation Fee</h3>
-                        <p>₹@Model.ActivityDetailsDto.Fee / Person</p>
+                        <p>â‚¹@Model.ActivityDetailsDto.Fee / Person</p>
                     </div>
                 </div>
 

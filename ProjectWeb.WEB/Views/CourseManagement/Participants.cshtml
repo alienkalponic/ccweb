@@ -1,4 +1,4 @@
-@{
+﻿@{
     ViewData["Title"] = "Participants / Enrollment";
     Layout = "~/Views/Shared/Admin_Layout.cshtml";
 }
@@ -7,7 +7,7 @@
 @inject IConfiguration Configuration
 @{
     var ROLE_NAME = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Role)?.Value;
-    var projectApiUrl = Configuration.GetSection("ServiceUrls")["ProjectAPI"];
+    var projectApiUrl = (Context.Request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || Context.Request.Host.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ? Configuration.GetSection("ServiceUrls")["ProjectAPI"] : Configuration.GetSection("LiveServerServiceUrls")["ProjectAPI"]);
 }
 
 @section Styles {
@@ -236,9 +236,9 @@
                                 <th style="min-width: 160px;">Phone / Email</th>
                                 <th style="min-width: 160px;">Course & Batch</th>
                                 <th style="min-width: 110px;">Reg Date</th>
-                                <th style="min-width: 100px; text-align: right;">Fee (₹)</th>
-                                <th style="min-width: 100px; text-align: right;">Paid (₹)</th>
-                                <th style="min-width: 100px; text-align: right;">Due (₹)</th>
+                                <th style="min-width: 100px; text-align: right;">Fee (â‚¹)</th>
+                                <th style="min-width: 100px; text-align: right;">Paid (â‚¹)</th>
+                                <th style="min-width: 100px; text-align: right;">Due (â‚¹)</th>
                                 <th style="min-width: 100px; text-align: center;">Payment</th>
                                 <th style="min-width: 110px; text-align: center;">Status</th>
                                 <th style="min-width: 140px; text-align: center;">Actions</th>
@@ -407,7 +407,7 @@
                         </div>
                         <div class="row g-3 paymentUpdatediv">
                             <div class="col-md-3 col-sm-6">
-                                <label class="form-label fw-semibold">Initial Amount (₹)</label>
+                                <label class="form-label fw-semibold">Initial Amount (â‚¹)</label>
                                 <input type="number" step="0.01" min="0" class="form-control" id="txt_InitialPaymentAmount" name="txt_InitialPaymentAmount" placeholder="0.00" />
                             </div>
                             <div class="col-md-3 col-sm-6">
@@ -501,7 +501,7 @@
                                     <thead>
                                         <tr>
                                             <th>Date</th>
-                                            <th>Amount (₹)</th>
+                                            <th>Amount (â‚¹)</th>
                                             <th>Mode</th>
                                             <th>Receiver</th>
                                             <th>Ref No</th>
@@ -518,8 +518,8 @@
                                     <thead>
                                         <tr>
                                             <th>Date</th>
-                                            <th>Refund (₹)</th>
-                                            <th>Retention (₹)</th>
+                                            <th>Refund (â‚¹)</th>
+                                            <th>Retention (â‚¹)</th>
                                             <th>Mode</th>
                                             <th>Reason</th>
                                             <th>Ref No</th>
@@ -564,9 +564,9 @@
 
                         <div class="alert alert-info py-2 px-3 mb-3 small">
                             <strong>Participant:</strong> <span id="pay_ParticipantName">-</span><br />
-                            <strong>Course Fee:</strong> ₹<span id="pay_CourseFee">0.00</span> |
-                            <strong>Paid:</strong> ₹<span id="pay_TotalPaid">0.00</span> |
-                            <strong class="text-danger">Due: ₹<span id="pay_RemainingDue">0.00</span></strong>
+                            <strong>Course Fee:</strong> â‚¹<span id="pay_CourseFee">0.00</span> |
+                            <strong>Paid:</strong> â‚¹<span id="pay_TotalPaid">0.00</span> |
+                            <strong class="text-danger">Due: â‚¹<span id="pay_RemainingDue">0.00</span></strong>
                         </div>
 
                         <div class="mb-3">
@@ -575,7 +575,7 @@
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Payment Amount (₹) <span class="text-danger">*</span></label>
+                            <label class="form-label fw-semibold">Payment Amount (â‚¹) <span class="text-danger">*</span></label>
                             <input type="number" step="0.01" min="1" class="form-control" id="pay_Amount" placeholder="Enter amount" required />
                             <div id="pay_Amount_Validation" class="invalid-feedback d-none">Payment amount cannot exceed remaining due amount.</div>
                         </div>

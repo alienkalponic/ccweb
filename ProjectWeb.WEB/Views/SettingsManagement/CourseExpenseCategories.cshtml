@@ -1,4 +1,4 @@
-@{
+﻿@{
     ViewData["Title"] = "Course Expense Categories";
     Layout = "~/Views/Shared/Admin_Layout.cshtml";
 }
@@ -7,7 +7,7 @@
 @inject IConfiguration Configuration
 @{
     var ROLE_NAME = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Role)?.Value;
-    var projectApiUrl = Configuration.GetSection("ServiceUrls")["ProjectAPI"];
+    var projectApiUrl = (Context.Request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || Context.Request.Host.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ? Configuration.GetSection("ServiceUrls")["ProjectAPI"] : Configuration.GetSection("LiveServerServiceUrls")["ProjectAPI"]);
 }
 
 @section Styles {
