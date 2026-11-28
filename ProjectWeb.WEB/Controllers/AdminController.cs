@@ -14,6 +14,7 @@ using ProjectWeb.Domain.DTO.Category;
 using ProjectWeb.Domain.DTO.ClubDescription;
 using ProjectWeb.Domain.DTO.Gallery;
 using ProjectWeb.Domain.DTO.LoginDto;
+using ProjectWeb.Domain.DTO.ReportAccess;
 using ProjectWeb.Domain.Model;
 using ProjectWeb.Domain.Utility;
 using System.IdentityModel.Tokens.Jwt;
@@ -974,6 +975,229 @@ namespace ProjectWeb.WEB.Controllers
                 .ContentManagement
                 .AboutPageDelete<APIResponse>(id, deletedBy);
 
+            return Content(JsonConvert.SerializeObject(response), "application/json");
+        }
+
+        #endregion
+
+        #region::Report Access Management
+
+        [Authorize(Roles = "Developer,Administrator,2")]
+        public IActionResult ReportAccess()
+        {
+            return View();
+        }
+
+        [Authorize(Roles = "Developer,Administrator,2")]
+        [HttpGet]
+        public async Task<IActionResult> GetReportAccessList(int pageNumber = 1, int pageSize = 10, string search = "", string accessStatus = "")
+        {
+            APIResponse response = await _unitOfWork.UIManagement.GetAllReportAccessRequests<APIResponse>(pageSize, pageNumber, search, accessStatus);
+            List<ReportAccessRequestDto> list = new List<ReportAccessRequestDto>();
+            if (response != null && response.Success && response.Response != null)
+            {
+                var raw = Convert.ToString(response.Response);
+                if (!string.IsNullOrWhiteSpace(raw))
+                {
+                    list = JsonConvert.DeserializeObject<List<ReportAccessRequestDto>>(raw) ?? new List<ReportAccessRequestDto>();
+                }
+            }
+            return Content(JsonConvert.SerializeObject(new
+            {
+                data = list,
+                totalRecords = response?.TotalItem ?? list.Count
+            }), "application/json");
+        }
+
+        [Authorize(Roles = "Developer,Administrator,2")]
+        [HttpPost]
+        public async Task<IActionResult> UpdateReportAccessPermission([FromBody] UpdateReportAccessStatusDto? dto, long? RequestId = null, bool? IsApproved = null, string? AccessStatus = null, string? ReportPageUrl = null, string? FullName = null, string? Email = null, string? PhoneNumber = null, string? ReportTitle = null)
+        {
+            if (dto == null || dto.RequestId <= 0)
+            {
+                if (RequestId.HasValue && RequestId.Value > 0)
+                {
+                    dto = new UpdateReportAccessStatusDto
+                    {
+                        RequestId = RequestId.Value,
+                        IsApproved = IsApproved ?? false,
+                        AccessStatus = AccessStatus,
+                        ReportPageUrl = ReportPageUrl,
+                        FullName = FullName,
+                        Email = Email,
+                        PhoneNumber = PhoneNumber,
+                        ReportTitle = ReportTitle
+                    };
+                }
+            }
+
+            if (dto == null || dto.RequestId <= 0)
+            {
+                return Content(JsonConvert.SerializeObject(new APIResponse { Success = false, Response = "Invalid Request ID." }), "application/json");
+            }
+
+            APIResponse response = await _unitOfWork.UIManagement.UpdateReportAccessStatus<APIResponse>(dto);
+
+            // If approved and the running API did not already send the email (e.g., older API instance in memory), send it from Web
+            if (response != null && response.Success && dto.IsApproved && !string.IsNullOrWhiteSpace(dto.Email))
+            {
+                string respText = Convert.ToString(response.Response) ?? "";
+                if (!respText.Contains("(Email Sent)", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        await SendReportAccessApprovalEmailFallbackAsync(
+                            dto.FullName ?? "Reader",
+                            dto.Email.Trim(),
+                            dto.PhoneNumber ?? "",
+                            dto.ReportTitle ?? "Expedition Route Report",
+                            dto.ReportPageUrl ?? "https://climberscircle.com/GalleryContent");
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Fallback approval email failed for {Email}", dto.Email);
+                    }
+                }
+            }
+
+            return Content(JsonConvert.SerializeObject(response), "application/json");
+        }
+
+        private static async Task SendReportAccessApprovalEmailFallbackAsync(
+            string fullName,
+            string emailTo,
+            string phoneNumber,
+            string reportTitle,
+            string reportUrl)
+        {
+            const string senderEmail = "climberscircle@gmail.com";
+            const string senderDisplayName = "Climbers' Circle";
+            string cleanPassword = "kicj hvjk aadl gbhr".Replace(" ", "").Trim();
+
+            string safeName = System.Net.WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(fullName) ? "Member" : fullName);
+            string safeEmail = System.Net.WebUtility.HtmlEncode(emailTo);
+            string safePhone = System.Net.WebUtility.HtmlEncode(phoneNumber);
+            string safeReport = System.Net.WebUtility.HtmlEncode(reportTitle);
+            bool hasPublicUrl = !string.IsNullOrWhiteSpace(reportUrl) &&
+                                !reportUrl.Contains("localhost", StringComparison.OrdinalIgnoreCase) &&
+                                !reportUrl.Contains("127.0.0.1", StringComparison.OrdinalIgnoreCase);
+            string safeUrl = System.Net.WebUtility.HtmlEncode(hasPublicUrl ? reportUrl : "https://climberscircle.com/GalleryContent");
+
+            string subject = $"Climbers' Circle - Report Access Approved for {reportTitle}";
+            string plainTextBody =
+                $"Hello {(string.IsNullOrWhiteSpace(fullName) ? "Member" : fullName)},\r\n\r\n" +
+                $"Your request to view the official technical route report & field log for \"{reportTitle}\" has been approved by the Climbers' Circle Administrator.\r\n\r\n" +
+                $"How to Read & Study This Report:\r\n" +
+                $"Go to the \"{reportTitle}\" report page on the Climbers' Circle website and enter your registered Email ID and Phone Number in the \"Already Have Permission? Verify & Read Report\" section:\r\n" +
+                $"- Report Name: {reportTitle}\r\n" +
+                $"- Registered Email ID: {emailTo}\r\n" +
+                $"- Registered Phone Number: {phoneNumber}\r\n\r\n" +
+                $"Note: This permission grants access specifically to the \"{reportTitle}\" report.\r\n\r\n" +
+                $"Warm regards,\r\nClimbers' Circle Team";
+
+            string htmlBody = $@"
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+    <meta charset='utf-8' />
+    <meta name='viewport' content='width=device-width, initial-scale=1.0' />
+    <title>Climbers' Circle - Report Access Approved</title>
+</head>
+<body style='margin:0; padding:0; background-color:#f8fafc; font-family:Segoe UI, Roboto, Helvetica, Arial, sans-serif; color:#1e293b;'>
+    <table width='100%' cellpadding='0' cellspacing='0' style='background-color:#f8fafc; padding:24px 12px;'>
+        <tr>
+            <td align='center'>
+                <table width='100%' cellpadding='0' cellspacing='0' style='max-width:600px; background-color:#ffffff; border:1px solid #e2e8f0; border-radius:10px; overflow:hidden;'>
+                    <tr>
+                        <td style='background-color:#1e293b; padding:20px 26px; border-bottom:3px solid #b08b45;'>
+                            <div style='font-size:11px; color:#e2c178; font-weight:700; letter-spacing:1.4px; text-transform:uppercase; margin-bottom:4px;'>Climbers' Circle &bull; Official Archive</div>
+                            <h2 style='margin:0; color:#ffffff; font-size:20px; font-weight:700;'>Report Access Permission Approved</h2>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style='padding:24px 26px; color:#334155; font-size:15px; line-height:1.65;'>
+                            <p style='margin:0 0 14px 0; color:#0f172a;'>Hello <strong>{safeName}</strong>,</p>
+                            <p style='margin:0 0 16px 0;'>
+                                Your request to access the technical route report and field log for <strong>{safeReport}</strong> has been reviewed and approved by the Climbers' Circle Administrator.
+                            </p>
+                            <table width='100%' cellpadding='0' cellspacing='0' style='background-color:#f8fafc; border:1px solid #cbd5e1; border-left:4px solid #b08b45; border-radius:6px; margin-bottom:20px;'>
+                                <tr>
+                                    <td style='padding:14px 18px;'>
+                                        <div style='font-size:12px; color:#0f172a; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px;'>How to Read &amp; Study This Report:</div>
+                                        <p style='margin:0 0 10px 0; font-size:13.5px; color:#475569;'>
+                                            Open the <strong>{safeReport}</strong> report page on the Climbers' Circle website and enter your registered Email ID and Phone Number in the <strong>&ldquo;Already Have Permission? Verify &amp; Read Report&rdquo;</strong> section:
+                                        </p>
+                                        <div style='font-size:13.5px; color:#0f172a; line-height:1.75; background:#ffffff; padding:10px 14px; border:1px solid #e2e8f0; border-radius:6px;'>
+                                            <div><strong>Report Name:</strong> {safeReport}</div>
+                                            <div><strong>Registered Email ID:</strong> {safeEmail}</div>
+                                            <div><strong>Registered Phone Number:</strong> {safePhone}</div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </table>
+                            {(hasPublicUrl ? $@"
+                            <div style='margin:20px 0;'>
+                                <a href='{safeUrl}' target='_blank' style='display:inline-block; background-color:#b08b45; color:#ffffff; text-decoration:none; font-weight:600; font-size:14px; padding:11px 22px; border-radius:6px;'>
+                                    Open Report Page
+                                </a>
+                            </div>" : "")}
+                            <p style='margin:14px 0 0 0; font-size:13px; color:#64748b;'>
+                                Note: This permission grants access specifically to the <strong>{safeReport}</strong> report.
+                            </p>
+                            <p style='margin:16px 0 0 0; font-size:14px; color:#334155;'>
+                                Warm regards,<br />
+                                <strong>Climbers' Circle Team</strong>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style='background-color:#f1f5f9; padding:14px 26px; border-top:1px solid #e2e8f0; text-align:center; font-size:12px; color:#64748b;'>
+                            &copy; {DateTime.Now.Year} Climbers' Circle &bull; Built on Rock, Proven in the Mountains
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>";
+
+            using var message = new System.Net.Mail.MailMessage();
+            message.From = new System.Net.Mail.MailAddress(senderEmail, senderDisplayName, System.Text.Encoding.UTF8);
+            message.ReplyToList.Add(new System.Net.Mail.MailAddress(senderEmail, senderDisplayName, System.Text.Encoding.UTF8));
+            message.Subject = subject;
+            message.To.Add(new System.Net.Mail.MailAddress(emailTo));
+            message.BodyEncoding = System.Text.Encoding.UTF8;
+            message.SubjectEncoding = System.Text.Encoding.UTF8;
+
+            var plainView = System.Net.Mail.AlternateView.CreateAlternateViewFromString(plainTextBody, System.Text.Encoding.UTF8, System.Net.Mime.MediaTypeNames.Text.Plain);
+            var htmlView = System.Net.Mail.AlternateView.CreateAlternateViewFromString(htmlBody, System.Text.Encoding.UTF8, System.Net.Mime.MediaTypeNames.Text.Html);
+            message.AlternateViews.Add(plainView);
+            message.AlternateViews.Add(htmlView);
+            message.IsBodyHtml = true;
+
+            using var client = new System.Net.Mail.SmtpClient("smtp.gmail.com")
+            {
+                Port = 587,
+                UseDefaultCredentials = false,
+                Credentials = new System.Net.NetworkCredential(senderEmail, cleanPassword),
+                EnableSsl = true,
+                DeliveryMethod = System.Net.Mail.SmtpDeliveryMethod.Network,
+                Timeout = 25000
+            };
+            await client.SendMailAsync(message);
+        }
+
+        [Authorize(Roles = "Developer,Administrator,2")]
+        [HttpPost]
+        public async Task<IActionResult> DeleteReportAccess(long id)
+        {
+            if (id <= 0)
+            {
+                return Content(JsonConvert.SerializeObject(new APIResponse { Success = false, Response = "Invalid Request ID." }), "application/json");
+            }
+
+            APIResponse response = await _unitOfWork.UIManagement.DeleteReportAccessRequest<APIResponse>(id);
             return Content(JsonConvert.SerializeObject(response), "application/json");
         }
 

@@ -228,6 +228,301 @@ $(document).ready(function () {
                 fallbackCopy(url);
             }
         };
+
+        // --- REPORT ACCESS PERMISSION FLOW (PER-REPORT LOCK & MODAL) ---
+        const isAdminUserEl = document.getElementById("hdnIsAdminUser");
+        const isAdminUser = isAdminUserEl && isAdminUserEl.value === "true";
+        const achIdEl = document.getElementById("hdnReportAchId");
+        const galItemIdEl = document.getElementById("hdnReportGalleryItemId");
+        const reportTitleEl = document.getElementById("hdnReportTitle");
+        const achId = achIdEl ? (parseInt(achIdEl.value) || 0) : 0;
+        const galItemId = galItemIdEl ? (parseInt(galItemIdEl.value) || 0) : 0;
+        const reportTitle = reportTitleEl ? reportTitleEl.value : "";
+
+        // Scoped storage key specifically for THIS individual report
+        const reportStorageKey = `cc_report_access_${achId}_${galItemId}`;
+        const userProfileKey = `cc_report_requester_profile`;
+
+        function unlockReportView() {
+            const lockedBox = document.getElementById("reportLockedBox");
+            const unlockedBox = document.getElementById("reportUnlockedContent");
+            const printBtn = document.getElementById("btnPrintReportAction");
+            if (lockedBox) lockedBox.style.display = "none";
+            if (unlockedBox) unlockedBox.style.display = "block";
+            if (printBtn) printBtn.style.display = "inline-flex";
+        }
+
+        function setPendingReportState() {
+            const msgEl = document.getElementById("reportLockStatusMsg");
+            const feedbackEl = document.getElementById("verifyAccessFeedbackMsg");
+            if (msgEl) {
+                msgEl.innerHTML = `<span style="color:#fde047; font-weight:600;"><i class="fa-solid fa-clock"></i> Your access request for <b>${reportTitle || 'this report'}</b> is currently pending Administrator approval.</span><br/><span style="font-size:13px; color:#94a3b8;">Once approved by Admin, you will receive a confirmation email and can verify below with your Email ID &amp; Phone Number to read the report.</span>`;
+            }
+            if (feedbackEl) {
+                feedbackEl.innerHTML = `<span style="color:#fde047;"><i class="fa-solid fa-hourglass-half"></i> Status: Pending Admin Approval. Enter your Email &amp; Phone and click "Verify &amp; Read Report" once approved.</span>`;
+            }
+        }
+
+        function prefillVerifyInputs() {
+            const vEmail = document.getElementById("verifyReportEmail");
+            const vPhone = document.getElementById("verifyReportPhone");
+            if (vEmail) vEmail.value = "";
+            if (vPhone) vPhone.value = "";
+        }
+
+        window.focusVerifyReportBox = function () {
+            const box = document.getElementById("verifyApprovedAccessBox");
+            const emailInput = document.getElementById("verifyReportEmail");
+            if (box) {
+                box.scrollIntoView({ behavior: "smooth", block: "center" });
+                box.style.borderColor = "#22c55e";
+                setTimeout(function () {
+                    box.style.borderColor = "rgba(176, 139, 69, 0.42)";
+                }, 1800);
+            }
+            if (emailInput) emailInput.focus();
+        };
+
+        window.verifyApprovedReportAccess = function (e) {
+            if (e) e.preventDefault();
+
+            if (isAdminUser) {
+                unlockReportView();
+                return;
+            }
+
+            const email = (document.getElementById("verifyReportEmail")?.value || "").trim();
+            const phone = (document.getElementById("verifyReportPhone")?.value || "").trim();
+            const feedbackEl = document.getElementById("verifyAccessFeedbackMsg");
+            const btn = document.getElementById("btnVerifyReportAccess");
+
+            if (!email || !phone) {
+                if (typeof Swal !== "undefined") {
+                    Swal.fire({
+                        title: "Email & Phone Required",
+                        text: "Please enter both your registered Email ID and Phone Number to verify access.",
+                        icon: "warning",
+                        confirmButtonColor: "#b08b45"
+                    });
+                }
+                return;
+            }
+
+            const origHtml = btn ? btn.innerHTML : "";
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Checking...';
+            }
+
+            const qs = new URLSearchParams({
+                achievementDetailsId: String(achId),
+                galleryItemsId: String(galItemId),
+                requestId: "0",
+                email: email,
+                phoneNumber: phone
+            });
+
+            fetch(`/Home/CheckReportAccessStatus?${qs.toString()}`)
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = origHtml;
+                    }
+
+                    if (res && res.isApproved) {
+                        unlockReportView();
+                        showToast("Access verified! You can now read the report.");
+
+                        const dossierEl = document.getElementById("route-dossier");
+                        if (dossierEl) {
+                            dossierEl.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }
+                    } else if (res && res.accessStatus === "PENDING") {
+                        setPendingReportState();
+                        if (typeof Swal !== "undefined") {
+                            Swal.fire({
+                                title: "Approval Pending",
+                                text: "Your request for this report is still pending Admin approval. You will receive an email as soon as the Admin accepts it.",
+                                icon: "info",
+                                confirmButtonColor: "#b08b45"
+                            });
+                        }
+                    } else if (res && res.accessStatus === "REJECTED") {
+                        if (feedbackEl) {
+                            feedbackEl.innerHTML = `<span style="color:#f87171;"><i class="fa-solid fa-circle-xmark"></i> Your previous access request for this report was declined or revoked by Admin.</span>`;
+                        }
+                        if (typeof Swal !== "undefined") {
+                            Swal.fire({
+                                title: "Access Not Approved",
+                                text: "Your access permission for this report has not been approved or was revoked. You may submit a new request with details.",
+                                icon: "error",
+                                confirmButtonColor: "#b08b45"
+                            });
+                        }
+                    } else {
+                        if (feedbackEl) {
+                            feedbackEl.innerHTML = `<span style="color:#f87171;"><i class="fa-solid fa-circle-exclamation"></i> No approved access found for this Email ID &amp; Phone Number on this specific report.</span>`;
+                        }
+                        if (typeof Swal !== "undefined") {
+                            Swal.fire({
+                                title: "No Permission Found for This Report",
+                                text: "No approved access record was found matching this Email ID and Phone Number for this specific report. Please click 'Request Access to View Report' first.",
+                                icon: "warning",
+                                confirmButtonColor: "#b08b45"
+                            });
+                        }
+                    }
+                })
+                .catch(function () {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = origHtml;
+                    }
+                    if (typeof Swal !== "undefined") {
+                        Swal.fire({
+                            title: "Error",
+                            text: "Could not verify access status right now. Please try again.",
+                            icon: "error",
+                            confirmButtonColor: "#b08b45"
+                        });
+                    }
+                });
+        };
+
+        function checkCurrentReportAccessOnLoad() {
+            try {
+                localStorage.removeItem(userProfileKey);
+            } catch (e) { }
+
+            prefillVerifyInputs();
+
+            if (isAdminUser) {
+                unlockReportView();
+                return;
+            }
+        }
+
+        window.openReportAccessModal = function () {
+            if (isAdminUser) {
+                unlockReportView();
+                return;
+            }
+            showReportModalWithPrefill();
+        };
+
+        function showReportModalWithPrefill() {
+            const nameEl = document.getElementById("reqReportName");
+            const phoneEl = document.getElementById("reqReportPhone");
+            const emailEl = document.getElementById("reqReportEmail");
+            const purposeEl = document.getElementById("reqReportPurpose");
+            if (nameEl) nameEl.value = "";
+            if (phoneEl) phoneEl.value = "";
+            if (emailEl) emailEl.value = "";
+            if (purposeEl) purposeEl.value = "";
+
+            const modalEl = document.getElementById("reportAccessModal");
+            if (modalEl) modalEl.style.display = "flex";
+        }
+
+        window.closeReportAccessModal = function () {
+            const modalEl = document.getElementById("reportAccessModal");
+            if (modalEl) modalEl.style.display = "none";
+        };
+
+        window.submitReportAccessRequest = function (e) {
+            if (e) e.preventDefault();
+
+            const name = (document.getElementById("reqReportName")?.value || "").trim();
+            const phone = (document.getElementById("reqReportPhone")?.value || "").trim();
+            const email = (document.getElementById("reqReportEmail")?.value || "").trim();
+            const purpose = (document.getElementById("reqReportPurpose")?.value || "").trim();
+
+            if (!name || !phone || !email || !purpose) {
+                if (typeof Swal !== "undefined") {
+                    Swal.fire({ title: "Required Fields", text: "Please enter your Name, Phone Number, Email ID, and Purpose.", icon: "warning", confirmButtonColor: "#b08b45" });
+                } else {
+                    alert("Please fill in all required fields.");
+                }
+                return;
+            }
+
+            const btn = document.getElementById("btnSubmitReportAccess");
+            const origHtml = btn ? btn.innerHTML : "";
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Submitting...';
+            }
+
+            const payload = {
+                AchievementDetailsId: achId,
+                GalleryItemsId: galItemId,
+                ReportTitle: reportTitle,
+                FullName: name,
+                PhoneNumber: phone,
+                Email: email,
+                Purpose: purpose
+            };
+
+            fetch("/Home/SubmitReportAccessRequest", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
+
+                if (res && res.success) {
+                    window.closeReportAccessModal();
+
+                    if (res.isApproved || res.accessStatus === "APPROVED") {
+                        unlockReportView();
+                        if (typeof Swal !== "undefined") {
+                            Swal.fire({
+                                title: "Access Approved!",
+                                text: "Your permission for this report has been verified. You can now view the full report.",
+                                icon: "success",
+                                confirmButtonColor: "#b08b45"
+                            });
+                        }
+                    } else {
+                        setPendingReportState();
+                        if (typeof Swal !== "undefined") {
+                            Swal.fire({
+                                title: "Request Submitted!",
+                                text: res.message || "Your request has been sent to the Admin. Once approved, you will be able to view this specific report.",
+                                icon: "info",
+                                confirmButtonColor: "#b08b45"
+                            });
+                        } else {
+                            alert(res.message || "Request submitted!");
+                        }
+                    }
+                } else {
+                    const errMsg = (res && res.message) ? res.message : "Could not submit your request.";
+                    if (typeof Swal !== "undefined") {
+                        Swal.fire({ title: "Error", text: errMsg, icon: "error", confirmButtonColor: "#b08b45" });
+                    } else {
+                        alert(errMsg);
+                    }
+                }
+            })
+            .catch(function () {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
+                if (typeof Swal !== "undefined") {
+                    Swal.fire({ title: "Network Error", text: "Unable to submit request. Please try again.", icon: "error", confirmButtonColor: "#b08b45" });
+                }
+            });
+        };
+
+        checkCurrentReportAccessOnLoad();
     }
 
     // =========================================================================

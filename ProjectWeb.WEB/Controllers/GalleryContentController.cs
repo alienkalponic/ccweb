@@ -122,10 +122,10 @@ namespace ProjectWeb.WEB.Controllers
                 if (id == 32) ViewBag.GalleryId = 8;
             }
 
-            // 1. If title is still missing, try querying AchievementDetailsGalleryItemsId
-            if (string.IsNullOrWhiteSpace(ViewBag.AlbumTitle as string))
+            // 1. Try querying AchievementDetailsGalleryItemsId by GalleryItemsId first
+            long targetGId = galleryItemsId.HasValue && galleryItemsId.Value > 0 ? (long)galleryItemsId.Value : (long)id;
+            if (targetGId > 0)
             {
-                long targetGId = galleryItemsId.HasValue && galleryItemsId.Value > 0 ? (long)galleryItemsId.Value : (long)id;
                 try
                 {
                     APIResponse gRes = await _unitOfWork.ContentManagement.AchievementDetailsGalleryItemsId<APIResponse>(targetGId);
@@ -141,9 +141,17 @@ namespace ProjectWeb.WEB.Controllers
 
                             if (parent != null)
                             {
-                                if (!string.IsNullOrWhiteSpace(parent.Title)) ViewBag.AlbumTitle = parent.Title;
-                                if (!string.IsNullOrWhiteSpace(parent.SubTitle)) ViewBag.CategoryName = parent.SubTitle;
-                                if (parent.GalleryItemsId.HasValue && parent.GalleryItemsId.Value > 0) ViewBag.GalleryItemsId = (int)parent.GalleryItemsId.Value;
+                                if (parent.AchievementDetailsId > 0)
+                                {
+                                    effectiveGalleryId = (int)parent.AchievementDetailsId;
+                                    ViewBag.GalleryId = effectiveGalleryId;
+                                }
+                                if (string.IsNullOrWhiteSpace(ViewBag.AlbumTitle as string) && !string.IsNullOrWhiteSpace(parent.Title))
+                                    ViewBag.AlbumTitle = parent.Title;
+                                if (string.IsNullOrWhiteSpace(ViewBag.CategoryName as string) && !string.IsNullOrWhiteSpace(parent.SubTitle))
+                                    ViewBag.CategoryName = parent.SubTitle;
+                                if (parent.GalleryItemsId.HasValue && parent.GalleryItemsId.Value > 0)
+                                    ViewBag.GalleryItemsId = (int)parent.GalleryItemsId.Value;
                             }
                         }
                     }

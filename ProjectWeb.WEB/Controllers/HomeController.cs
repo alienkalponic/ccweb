@@ -11,11 +11,13 @@ using ProjectWeb.Domain.DTO.ClubActivity;
 using ProjectWeb.Domain.DTO.ClubDescription;
 using ProjectWeb.Domain.DTO.CourseManagement;
 using ProjectWeb.Domain.DTO.Gallery;
+using ProjectWeb.Domain.DTO.ReportAccess;
 using ProjectWeb.Domain.DTO.SettingsManagement;
 using ProjectWeb.Domain.Model;
 using ProjectWeb.Domain.Utility;
 using ProjectWeb.WEB.Models;
 using System.Diagnostics;
+using System.Security.Claims;
 using System.Text.RegularExpressions;
 
 namespace ProjectWeb.WEB.Controllers
@@ -175,8 +177,133 @@ namespace ProjectWeb.WEB.Controllers
                 }
             }
 
+            // Determine whether the current visitor is an logged-in Admin
+            var roleName = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Role)?.Value ?? "";
+            bool isAdminUser = User.Identity?.IsAuthenticated == true &&
+                               (roleName == "Developer" || roleName == "Administrator" || roleName == "2");
+            ViewBag.IsAdminUser = isAdminUser;
+            ViewBag.GalleryItemId = id;
+
             mmm.AchievementDetailsGalleryDtos = parent;
             return View(mmm);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> SubmitReportAccessRequest([FromBody] CreateReportAccessRequestDto dto)
+        {
+            try
+            {
+                if (dto == null || string.IsNullOrWhiteSpace(dto.FullName) || string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrWhiteSpace(dto.PhoneNumber) || string.IsNullOrWhiteSpace(dto.Purpose))
+                {
+                    return Json(new { success = false, message = "Please fill in Name, Phone Number, Email ID, and Purpose." });
+                }
+
+                APIResponse response = await _unitOfWork.UIManagement.CreateReportAccessRequest<APIResponse>(dto);
+                if (response != null && response.Success)
+                {
+                    string raw = Convert.ToString(response.Response) ?? "";
+                    string accessStatus = "PENDING";
+                    long requestId = 0;
+                    string msg = "Your request has been submitted and is pending Admin approval.";
+
+                    try
+                    {
+                        if (raw.TrimStart().StartsWith("{"))
+                        {
+                            JObject j = JObject.Parse(raw);
+                            accessStatus = j["AccessStatus"]?.ToString() ?? "PENDING";
+                            requestId = j["RequestId"] != null ? Convert.ToInt64(j["RequestId"]) : 0;
+                            msg = j["Response"]?.ToString() ?? msg;
+                        }
+                        else if (!string.IsNullOrWhiteSpace(raw))
+                        {
+                            msg = raw;
+                        }
+                    }
+                    catch { }
+
+                    return Json(new
+                    {
+                        success = true,
+                        accessStatus = accessStatus,
+                        isApproved = accessStatus.Equals("APPROVED", StringComparison.OrdinalIgnoreCase),
+                        requestId = requestId,
+                        message = msg
+                    });
+                }
+
+                return Json(new
+                {
+                    success = false,
+                    message = response?.Response?.ToString() ?? "Failed to submit report access request."
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error submitting report access request");
+                return Json(new { success = false, message = ex.Message });
+            }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> CheckReportAccessStatus(long? achievementDetailsId, long? galleryItemsId, long? requestId, string? email, string? phoneNumber)
+        {
+            try
+            {
+                var roleName = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Role)?.Value ?? "";
+                bool isAdminUser = User.Identity?.IsAuthenticated == true &&
+                                   (roleName == "Developer" || roleName == "Administrator" || roleName == "2");
+                if (isAdminUser)
+                {
+                    return Json(new { success = true, isApproved = true, accessStatus = "APPROVED", isAdmin = true });
+                }
+
+                APIResponse response = await _unitOfWork.UIManagement.CheckReportAccess<APIResponse>(achievementDetailsId, galleryItemsId, requestId, email, phoneNumber);
+                if (response != null && response.Success && response.Response != null)
+                {
+                    var raw = Convert.ToString(response.Response) ?? "";
+                    if (!string.IsNullOrWhiteSpace(raw))
+                    {
+                        var trimmed = raw.Trim();
+                        // Unwrap if API serialized an already-stringified JSON object ("\"{...}\"")
+                        while (trimmed.StartsWith("\"") && trimmed.EndsWith("\""))
+                        {
+                            var unwrapped = JsonConvert.DeserializeObject<string>(trimmed);
+                            if (string.IsNullOrWhiteSpace(unwrapped)) break;
+                            trimmed = unwrapped.Trim();
+                        }
+
+                        var dto = trimmed.StartsWith("[")
+                            ? JsonConvert.DeserializeObject<List<ReportAccessRequestDto>>(trimmed)?.FirstOrDefault()
+                            : JsonConvert.DeserializeObject<ReportAccessRequestDto>(trimmed);
+
+                        if (dto != null)
+                        {
+                            // Strictly verify that the approved record matches THIS specific report
+                            bool matchesReport = (achievementDetailsId.HasValue && achievementDetailsId.Value > 0 && dto.AchievementDetailsId == achievementDetailsId.Value) ||
+                                                 (galleryItemsId.HasValue && galleryItemsId.Value > 0 && dto.GalleryItemsId == galleryItemsId.Value);
+
+                            bool isApproved = matchesReport && (dto.IsApproved || string.Equals(dto.AccessStatus, "APPROVED", StringComparison.OrdinalIgnoreCase));
+                            return Json(new
+                            {
+                                success = true,
+                                isApproved = isApproved,
+                                accessStatus = dto.AccessStatus ?? (isApproved ? "APPROVED" : "PENDING"),
+                                requestId = dto.RequestId,
+                                achievementDetailsId = dto.AchievementDetailsId,
+                                galleryItemsId = dto.GalleryItemsId
+                            });
+                        }
+                    }
+                }
+
+                return Json(new { success = false, isApproved = false, accessStatus = "NONE" });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error checking report access status");
+                return Json(new { success = false, isApproved = false, accessStatus = "ERROR" });
+            }
         }
 
         public async Task<IActionResult> ActivityInfoDetails(int id)

@@ -4526,4 +4526,278 @@ $(document).ready(function () {
             });
         }
     }
+
+    // =========================================================================
+    // ACTION: reportaccess (Admin/ReportAccess Management)
+    // =========================================================================
+    if (action_name === "reportaccess") {
+        let currentPage = 1;
+        const pageSize = 10;
+
+        loadReportAccessRequests(currentPage);
+
+        $("#btnSearchReportAccess").on("click", function () {
+            currentPage = 1;
+            loadReportAccessRequests(currentPage);
+        });
+
+        $("#txtReportAccessSearch").on("keypress", function (e) {
+            if (e.which === 13) {
+                e.preventDefault();
+                currentPage = 1;
+                loadReportAccessRequests(currentPage);
+            }
+        });
+
+        $("#ddlReportAccessStatusFilter").on("change", function () {
+            currentPage = 1;
+            loadReportAccessRequests(currentPage);
+        });
+
+        $("#btnResetReportAccess").on("click", function () {
+            $("#txtReportAccessSearch").val("");
+            $("#ddlReportAccessStatusFilter").val("");
+            currentPage = 1;
+            loadReportAccessRequests(currentPage);
+        });
+
+        function loadReportAccessRequests(pageNumber) {
+            currentPage = pageNumber || 1;
+            const search = ($("#txtReportAccessSearch").val() || "").trim();
+            const status = ($("#ddlReportAccessStatusFilter").val() || "").trim();
+
+            const apiUrl = `${_BaseURL}/Admin/GetReportAccessList?pageNumber=${currentPage}&pageSize=${pageSize}&search=${encodeURIComponent(search)}&accessStatus=${encodeURIComponent(status)}`;
+            showLoader();
+
+            $.ajax({
+                url: apiUrl,
+                type: "GET",
+                dataType: "json",
+                cache: false,
+                success: function (res) {
+                    const list = res ? (res.data || res.Data || []) : [];
+                    const totalRecords = res ? (res.totalRecords || 0) : 0;
+                    bindReportAccessTable(list);
+                    renderPagination("#reportAccessPagination", currentPage, totalRecords, pageSize, function (targetPage) {
+                        loadReportAccessRequests(targetPage);
+                    });
+                },
+                error: function (xhr, status, error) {
+                    handleAjaxError(xhr, status, error);
+                    bindReportAccessTable([]);
+                    renderPagination("#reportAccessPagination", 1, 0, pageSize, function () { });
+                },
+                complete: function () {
+                    hideLoader();
+                }
+            });
+        }
+
+        function bindReportAccessTable(data) {
+            const $tbody = $("#tab_ReportAccess tbody");
+            $tbody.empty();
+
+            if (!data || data.length === 0) {
+                $tbody.append('<tr><td colspan="8" class="text-center text-muted py-4">No report access requests found.</td></tr>');
+                return;
+            }
+
+            $.each(data, function (index, item) {
+                const slNo = (currentPage - 1) * pageSize + (index + 1);
+                const reqId = item.RequestId || item.requestId || 0;
+                const achId = item.AchievementDetailsId || item.achievementDetailsId || 0;
+                const galId = item.GalleryItemsId || item.galleryItemsId || achId;
+                const reportTitle = item.ReportTitle || item.reportTitle || `Report #${achId}`;
+                const fullName = item.FullName || item.fullName || "N/A";
+                const email = item.Email || item.email || "-";
+                const phone = item.PhoneNumber || item.phoneNumber || "-";
+                const purpose = item.Purpose || item.purpose || "-";
+                const statusRaw = (item.AccessStatus || item.accessStatus || (item.IsApproved ? "APPROVED" : "PENDING")).toString().toUpperCase();
+                const isApproved = item.IsApproved === true || statusRaw === "APPROVED";
+
+                let createdStr = "-";
+                const rawDate = item.CreatedDate || item.createdDate;
+                if (rawDate) {
+                    const d = new Date(rawDate);
+                    if (!isNaN(d.getTime())) {
+                        createdStr = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) +
+                                     ' ' + d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+                    }
+                }
+
+                let statusBadge = '<span class="label label-warning" style="background:#f59e0b; color:#fff;">Pending</span>';
+                if (isApproved) {
+                    statusBadge = '<span class="label label-success">Approved</span>';
+                } else if (statusRaw === "REJECTED") {
+                    statusBadge = '<span class="label label-danger">Rejected</span>';
+                }
+
+                const reportLink = galId > 0 ? `/Home/Gallery/${galId}` : "#";
+
+                const row = `
+                <tr class="align-middle">
+                    <td class="fw-bold text-muted">${slNo}</td>
+                    <td>
+                        <a href="${reportLink}" target="_blank" class="fw-bold text-primary text-decoration-none" title="Open Report in new tab">
+                            ${escapeHtml(reportTitle)} <i class="fa fa-external-link small"></i>
+                        </a>
+                        <div class="small text-muted">Report ID: #${achId}</div>
+                    </td>
+                    <td class="fw-semibold">${escapeHtml(fullName)}</td>
+                    <td>
+                        <div><i class="fa fa-phone text-muted me-1"></i> ${escapeHtml(phone)}</div>
+                        <div class="small text-muted"><i class="fa fa-envelope-o me-1"></i> ${escapeHtml(email)}</div>
+                    </td>
+                    <td class="child-desc-cell" style="white-space: normal !important; max-width: 340px !important; overflow: visible !important; text-overflow: clip !important; word-break: break-word; text-align: left !important;">
+                        ${escapeHtml(purpose)}
+                    </td>
+                    <td class="small text-muted">${createdStr}</td>
+                    <td>${statusBadge}</td>
+                    <td>
+                        <div class="btn-group">
+                            ${!isApproved ? `
+                            <button type="button" class="btn btn-success btn-xs btnApproveReportAccess" data-id="${reqId}" data-galid="${galId}" data-name="${escapeHtml(fullName)}" data-email="${escapeHtml(email)}" data-phone="${escapeHtml(phone)}" data-report="${escapeHtml(reportTitle)}" title="Approve Permission & Send Email for this Report">
+                                <i class="fa fa-check"></i> Accept
+                            </button>` : `
+                            <button type="button" class="btn btn-warning btn-xs btnRejectReportAccess" data-id="${reqId}" data-galid="${galId}" data-name="${escapeHtml(fullName)}" data-email="${escapeHtml(email)}" data-phone="${escapeHtml(phone)}" data-report="${escapeHtml(reportTitle)}" title="Revoke / Reject Permission">
+                                <i class="fa fa-ban"></i> Revoke
+                            </button>`}
+                            ${statusRaw === "PENDING" ? `
+                            <button type="button" class="btn btn-secondary btn-xs btnRejectReportAccess" data-id="${reqId}" data-galid="${galId}" data-name="${escapeHtml(fullName)}" data-email="${escapeHtml(email)}" data-phone="${escapeHtml(phone)}" data-report="${escapeHtml(reportTitle)}" title="Reject Request">
+                                <i class="fa fa-times"></i> Reject
+                            </button>` : ''}
+                            <button type="button" class="btn btn-danger btn-xs btnDeleteReportAccess" data-id="${reqId}" title="Delete Request">
+                                <i class="fa fa-trash-o"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                `;
+                $tbody.append(row);
+            });
+        }
+
+        $(document).on("click", ".btnApproveReportAccess", function () {
+            const $btn = $(this);
+            const reqId = parseInt($btn.attr("data-id") || $btn.data("id") || "0", 10);
+            const galId = parseInt($btn.attr("data-galid") || $btn.data("galid") || "0", 10);
+            const name = String($btn.attr("data-name") ?? $btn.data("name") ?? "");
+            const email = String($btn.attr("data-email") ?? $btn.data("email") ?? "");
+            const phone = String($btn.attr("data-phone") ?? $btn.data("phone") ?? "");
+            const report = String($btn.attr("data-report") ?? $btn.data("report") ?? "");
+            const reportPageUrl = galId > 0 ? `${window.location.origin}/Home/Gallery/${galId}` : `${window.location.origin}/GalleryContent`;
+            updateReportAccessStatus(reqId, true, "APPROVED", `Grant access to ${name} for "${report}" and send confirmation email?`, {
+                reportPageUrl: reportPageUrl,
+                fullName: name,
+                email: email,
+                phoneNumber: phone,
+                reportTitle: report
+            });
+        });
+
+        $(document).on("click", ".btnRejectReportAccess", function () {
+            const $btn = $(this);
+            const reqId = parseInt($btn.attr("data-id") || $btn.data("id") || "0", 10);
+            const galId = parseInt($btn.attr("data-galid") || $btn.data("galid") || "0", 10);
+            const name = String($btn.attr("data-name") ?? $btn.data("name") ?? "");
+            const email = String($btn.attr("data-email") ?? $btn.data("email") ?? "");
+            const phone = String($btn.attr("data-phone") ?? $btn.data("phone") ?? "");
+            const report = String($btn.attr("data-report") ?? $btn.data("report") ?? "");
+            const reportPageUrl = galId > 0 ? `${window.location.origin}/Home/Gallery/${galId}` : `${window.location.origin}/GalleryContent`;
+            updateReportAccessStatus(reqId, false, "REJECTED", `Revoke/Reject access for ${name} on "${report}"?`, {
+                reportPageUrl: reportPageUrl,
+                fullName: name,
+                email: email,
+                phoneNumber: phone,
+                reportTitle: report
+            });
+        });
+
+        function updateReportAccessStatus(requestId, isApproved, statusText, confirmMsg, meta) {
+            if (typeof Swal !== "undefined") {
+                Swal.fire({
+                    title: isApproved ? "Approve Report Access?" : "Reject / Revoke Access?",
+                    text: confirmMsg,
+                    icon: "question",
+                    showCancelButton: true,
+                    confirmButtonColor: isApproved ? "#16a34a" : "#dc2626",
+                    confirmButtonText: isApproved ? "Yes, Grant Access & Send Mail" : "Yes, Revoke / Reject"
+                }).then(function (result) {
+                    if (result.isConfirmed) {
+                        sendReportPermissionUpdate(requestId, isApproved, statusText, meta);
+                    }
+                });
+            } else if (confirm(confirmMsg)) {
+                sendReportPermissionUpdate(requestId, isApproved, statusText, meta);
+            }
+        }
+
+        function sendReportPermissionUpdate(requestId, isApproved, statusText, meta) {
+            showLoader();
+            meta = meta || {};
+            const payload = {
+                RequestId: Number(requestId) || 0,
+                IsApproved: Boolean(isApproved),
+                AccessStatus: String(statusText || ""),
+                ReportPageUrl: String(meta.reportPageUrl || ""),
+                FullName: String(meta.fullName || ""),
+                Email: String(meta.email || ""),
+                PhoneNumber: String(meta.phoneNumber || ""),
+                ReportTitle: String(meta.reportTitle || "")
+            };
+            const qs = $.param(payload);
+            $.ajax({
+                url: `${_BaseURL}/Admin/UpdateReportAccessPermission?${qs}`,
+                type: "POST",
+                contentType: "application/json; charset=utf-8",
+                data: JSON.stringify(payload),
+                success: function (data) {
+                    let res = typeof data === "string" ? JSON.parse(data) : data;
+                    const ok = res && (res.Success === true || res.success === true || res.Status === true);
+                    if (ok) {
+                        toastr.success(res.Response || (isApproved ? "Access granted and notification email sent!" : "Access revoked."), "Updated");
+                        loadReportAccessRequests(currentPage);
+                    } else {
+                        toastr.warning(res.Response || "Failed to update permission.", "Warning");
+                    }
+                },
+                error: handleAjaxError,
+                complete: function () {
+                    hideLoader();
+                }
+            });
+        }
+
+        $(document).on("click", ".btnDeleteReportAccess", function () {
+            const reqId = $(this).data("id");
+            showConfirmDialog({
+                title: "Delete Access Request",
+                message: "Are you sure you want to delete this report access request?",
+                onYes: function () {
+                    ccConfirmSetLoading(true);
+                    $.ajax({
+                        url: _BaseURL + "/Admin/DeleteReportAccess",
+                        type: "POST",
+                        data: { id: reqId },
+                        success: function (data) {
+                            let res = typeof data === "string" ? JSON.parse(data) : data;
+                            const ok = res && (res.Success === true || res.success === true || res.Status === true);
+                            if (ok) {
+                                ccConfirmClose();
+                                toastr.success(res.Response || "Deleted successfully.", "Deleted");
+                                loadReportAccessRequests(currentPage);
+                            } else {
+                                ccConfirmSetLoading(false);
+                                toastr.warning(res.Response || "Failed to delete.", "Warning");
+                            }
+                        },
+                        error: function (xhr, status, error) {
+                            ccConfirmSetLoading(false);
+                            handleAjaxError(xhr, status, error);
+                        }
+                    });
+                }
+            });
+        });
+    }
 });
