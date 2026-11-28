@@ -313,10 +313,6 @@ a {
     width: 100%;
 }
 
-.swiper-container-3d .swiper-wrapper {
-    transform-style: preserve-3d;
-}
-
 .swiper-slide {
     background-position: center;
     background-size: cover;
@@ -325,38 +321,18 @@ a {
     display: flex;
     justify-content: center; /* centers horizontally */
     align-items: center;
-    transition: box-shadow 0.45s cubic-bezier(.22, .61, .36, 1);
-    cursor: pointer !important;
-    pointer-events: auto !important;
-    user-select: none;
+    transition: box-shadow 0.45s cubic-bezier(.22, .61, .36, 1), transform 0.45s cubic-bezier(.22, .61, .36, 1);
+    /*    will-change: transform;*/
 }
 
-.swiper-slide .swiper-slide-shadow-left,
-.swiper-slide .swiper-slide-shadow-right {
-    pointer-events: none !important;
-}
-
-.swiper-slide a,
 .swiper-slide-active a {
-    display: inline-block;
     padding: 10px 20px;
-    background: rgba(255,255,255,0.85);
-    color: #111 !important;
+    background: rgba(255,255,255,0.8);
     border: none;
     border-radius: 8px;
     font-weight: 600;
     cursor: pointer !important;
     transition: 0.3s;
-    position: relative;
-    z-index: 20;
-    pointer-events: auto !important;
-    text-decoration: none;
-}
-
-.swiper-slide a:hover,
-.swiper-slide-active a:hover {
-    background: #ffffff;
-    transform: scale(1.05);
 }
 
 @keyframes glowPulse {
@@ -395,6 +371,7 @@ a {
 .swiper-slide-active,
 .swiper-slide-duplicate-active {
     animation: glowPulse 4s ease-in-out infinite;
+    transform: translateY(-8px);
 }
 
 /* ===== Hover pause (desktop only) ===== */
@@ -409,6 +386,7 @@ a {
     .swiper-slide-active,
     .swiper-slide-duplicate-active {
         box-shadow: 0 18px 32px rgba(0, 180, 255, 0.20), 0 0 40px rgba(0, 180, 255, 0.12), inset 0 0 0 1px rgba(255,255,255,0.04);
+        transform: translateY(-4px);
         animation-duration: 5s;
     }
 }
