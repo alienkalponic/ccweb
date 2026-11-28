@@ -1,4 +1,4 @@
-﻿@model ProjectWeb.Domain.Model.MultipleModel
+@model ProjectWeb.Domain.Model.MultipleModel
 @inject IConfiguration Configuration
 @{
     ViewData["Title"] = "Home Page";
@@ -152,7 +152,7 @@
 </section>
 
 <!-- ======================about us======================== -->
-<div class="container my-24 mx-auto md:px-6 About-1" id="about" style="background-image: url('https://localhost:7013/Assets/images/pexels-cottonbro-9665176.jpg');
+<div class="container my-24 mx-auto md:px-6 About-1" id="about" style="background-image: url('@Url.Content("~/Assets/images/pexels-cottonbro-9665176.jpg")');
     background-repeat: no-repeat; background-size: cover; background-position: bottom center; max-width: 100%; height: auto; color: #fff;
     display: flex; justify-content: center; align-items: center; text-align: center;">
 	<!-- Section: Design Block -->
