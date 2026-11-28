@@ -716,13 +716,30 @@ $(document).ready(function () {
                                     const cId = item.CourseId || item.courseId || 0;
 
                                     let pCount = item.ParticipantCount ?? item.participantCount ?? 0;
+                                    let collected = item.TotalCollected ?? item.totalCollected ?? item.TotalPaid ?? 0;
+                                    let due = item.TotalDue ?? 0;
+
                                     if (enrollList.length > 0) {
                                         const segActiveList = activeParticipants.filter(e => isParticipantMatchSegment(e, cId, cName));
                                         pCount = segActiveList.length;
+
+                                        let calcDue = 0;
+                                        let calcPaid = 0;
+                                        segActiveList.forEach(e => {
+                                            const fee = parseFloat(e.TotalCourseFee ?? e.CourseFee ?? e.TotalFee ?? 4000) || 0;
+                                            let paid = parseFloat(e.TotalPaid ?? e.PaidAmount ?? e.Paid ?? 0) || 0;
+                                            if (paid <= 0 && Array.isArray(e.Payments) && e.Payments.length > 0) {
+                                                paid = e.Payments.reduce((s, p) => s + (parseFloat(p.Amount) || 0), 0);
+                                            }
+                                            calcPaid += paid;
+                                            calcDue += Math.max(0, fee - paid);
+                                        });
+                                        due = calcDue;
+                                        if (!collected || collected <= 0) {
+                                            collected = calcPaid;
+                                        }
                                     }
 
-                                    const collected = item.TotalCollected ?? item.totalCollected ?? item.TotalPaid ?? 0;
-                                    const due = item.TotalDue ?? 0;
                                     const refund = item.TotalRefund ?? item.totalRefund ?? 0;
                                     const expense = item.TotalExpense ?? item.totalExpense ?? 0;
                                     const officialPaid = item.TotalOfficialPaid ?? item.totalOfficialPaid ?? 0;
@@ -1615,10 +1632,13 @@ $(document).ready(function () {
             }
         }
 
-        function formatOrdinalDate(dateVal, fallbackText) {
+        function formatOrdinalDate(dateVal, dayOffset, fallbackText) {
             if (!dateVal) return fallbackText;
             const d = new Date(dateVal);
             if (isNaN(d.getTime()) || d.getFullYear() < 2000) return fallbackText;
+            if (dayOffset) {
+                d.setDate(d.getDate() + dayOffset);
+            }
             const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
             return `${getDaySuffixLocal(d.getDate())} ${months[d.getMonth()]} ${d.getFullYear()}`;
         }
@@ -1742,8 +1762,11 @@ $(document).ready(function () {
                     }
                     const balanceDue = Math.max(0, totalFee - paidAmt);
 
-                    const reportingDateText = formatOrdinalDate(b.CourseStartDate || e.CourseStartDate, `27th December ${courseYear}`);
-                    const returnDateText = formatOrdinalDate(b.CourseEndDate || e.CourseEndDate, `1st January ${parseInt(courseYear) + 1}`);
+                    // Exact same calculation as ActivityInfoDetails.cshtml:
+                    // reportingDate = startDate.AddDays(-1)
+                    // returnDate = endDate.AddDays(1)
+                    const reportingDateText = formatOrdinalDate(b.CourseStartDate || e.CourseStartDate, -1, `27th December ${courseYear}`);
+                    const returnDateText = formatOrdinalDate(b.CourseEndDate || e.CourseEndDate, 1, `1st January ${parseInt(courseYear) + 1}`);
 
                     const printWin = window.open("", "_blank", "width=950,height=900");
                     if (!printWin) {
@@ -4082,13 +4105,30 @@ $(document).ready(function () {
                     const cId = seg.CourseId || seg.courseId || 0;
 
                     let pCount = seg.ParticipantCount ?? seg.participantCount ?? seg.TotalParticipants ?? seg.totalParticipants ?? 0;
+                    let collected = seg.TotalCollected ?? seg.totalCollected ?? seg.TotalCollection ?? seg.totalCollection ?? seg.TotalPaid ?? seg.totalPaid ?? 0;
+                    let due = buildSegmentDue(seg);
+
                     if (useEnrollCounts) {
                         const segActiveList = activeParticipants.filter(e => isParticipantMatchSegment(e, cId, cName));
                         pCount = segActiveList.length;
+
+                        let calcDue = 0;
+                        let calcPaid = 0;
+                        segActiveList.forEach(e => {
+                            const fee = parseFloat(e.TotalCourseFee ?? e.CourseFee ?? e.TotalFee ?? 4000) || 0;
+                            let paid = parseFloat(e.TotalPaid ?? e.PaidAmount ?? e.Paid ?? 0) || 0;
+                            if (paid <= 0 && Array.isArray(e.Payments) && e.Payments.length > 0) {
+                                paid = e.Payments.reduce((s, p) => s + (parseFloat(p.Amount) || 0), 0);
+                            }
+                            calcPaid += paid;
+                            calcDue += Math.max(0, fee - paid);
+                        });
+                        due = calcDue;
+                        if (!collected || collected <= 0) {
+                            collected = calcPaid;
+                        }
                     }
 
-                    const collected = seg.TotalCollected ?? seg.totalCollected ?? seg.TotalCollection ?? seg.totalCollection ?? seg.TotalPaid ?? seg.totalPaid ?? 0;
-                    const due = buildSegmentDue(seg);
                     const refund = seg.TotalRefund ?? seg.totalRefund ?? 0;
                     const expense = seg.TotalExpense ?? seg.totalExpense ?? 0;
                     const officialPaid = seg.TotalOfficialPaid ?? seg.totalOfficialPaid ?? seg.OfficialPaid ?? 0;
