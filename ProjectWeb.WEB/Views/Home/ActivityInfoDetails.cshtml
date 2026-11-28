@@ -319,6 +319,15 @@
                         <div class="cc-fee-nb">
                             <i class="fa fa-exclamation-triangle"></i> <strong>NB:</strong> In case of cancellation, advance payment will not be refunded.
                         </div>
+                        <div style="margin-top:12px; background:linear-gradient(135deg, rgba(37,211,102,0.14) 0%, rgba(20,83,45,0.28) 100%); border:1.5px solid #22c55e; border-left:5px solid #22c55e; border-radius:10px; padding:12px 15px; color:#f8fafc; font-size:13.5px; line-height:1.6;">
+                            <div style="font-weight:800; color:#4ade80; text-transform:uppercase; letter-spacing:0.6px; margin-bottom:4px; font-size:13px;">
+                                <i class="fa fa-whatsapp" style="font-size:16px; margin-right:5px;"></i> Important: Send Payment Screenshot on WhatsApp
+                            </div>
+                            <div>
+                                &bull; For <b>Adventure Camping</b> candidates: Please WhatsApp your payment screenshot to <b style="color:#fde047 !important;">Prabir (<a href="https://wa.me/919831002109" target="_blank" style="color:#fde047 !important; -webkit-text-fill-color:#fde047 !important; text-decoration:underline;">9831002109</a>)</b>.<br />
+                                &bull; For <b>All Other Courses</b> (Basic Rock Climbing / Trekking / Practice Rope): Please WhatsApp your payment screenshot to <b style="color:#fde047 !important;">Dipta Bhandary (<a href="https://wa.me/918420480075" target="_blank" style="color:#fde047 !important; -webkit-text-fill-color:#fde047 !important; text-decoration:underline;">8420480075</a>)</b>.
+                            </div>
+                        </div>
                     </div>
 
                     <!-- PANEL 4: Declaration & Strict Discipline -->
@@ -707,6 +716,9 @@
                     <div class="info-highlight yellow">
                         <b>Bank Transfer:</b> CLIMBERS CIRCLE &bull; PUNJAB NATIONAL BANK &bull; NEW MARKET BRANCH &bull; IFSC: <b>PUNB0009300</b> &bull; A/C NO: <b>0093000109098326</b>
                     </div>
+                    <div class="info-highlight" style="margin-top:6px; border:1.5px solid #15803d; background:#f0fdf4; color:#14532d; padding:8px 12px; border-radius:6px; font-size:13px; line-height:1.45;">
+                        <b>IMPORTANT (WhatsApp Payment Screenshot):</b> For <b>Adventure Camping</b> candidates, please send your payment screenshot on WhatsApp to <b>Prabir (9831002109)</b>. For <b>All Other Courses</b>, please send your payment screenshot on WhatsApp to <b>Dipta Bhandary (8420480075)</b>.
+                    </div>
 
                 </div>
             </div>
@@ -727,6 +739,25 @@
                             <i class="fa fa-copy"></i> Copy UPI ID
                         </button>
                     </div>
+                </div>
+            </div>
+
+            <!-- Modal for Transaction ID / UTR Example Screenshot -->
+            <div id="txnExampleModal" style="display:none; position:fixed; z-index:100002; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.88); align-items:center; justify-content:center; padding:16px; overflow-y:auto;" onclick="closeTxnExampleModal()">
+                <div style="background:#181818; border:2px solid #b08b45; border-radius:12px; padding:18px 20px; text-align:center; max-width:92%; width:360px; position:relative; box-shadow:0 12px 45px rgba(0,0,0,0.9); margin:auto;" onclick="event.stopPropagation()">
+                    <button type="button" onclick="closeTxnExampleModal()" style="position:absolute; top:8px; right:12px; background:none; border:none; color:#b08b45; font-size:26px; cursor:pointer; line-height:1;">&times;</button>
+                    <h4 style="color:#e2c178; margin:0 0 6px 0; font-size:15.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.8px;">
+                        <i class="fa fa-receipt"></i> Where to Find Transaction ID / UTR
+                    </h4>
+                    <p style="font-size:12px; color:#cbd5e1; margin:0 0 10px 0; line-height:1.4;">
+                        Enter the <b style="color:#4ade80;">12-digit Transaction ID / UTR No.</b> highlighted in the red box below (e.g. <b style="color:#e2c178; font-family:monospace;">181656407363</b>):
+                    </p>
+                    <div style="max-height:70vh; overflow-y:auto; border-radius:8px; border:1px solid rgba(176,139,69,0.4); background:#0f1115; padding:6px;">
+                        <img src="~/Assets/images/upi_txn_example.jpg" alt="UPI Transaction ID Example" style="width:100%; height:auto; border-radius:6px; display:block; margin:0 auto;" />
+                    </div>
+                    <button type="button" onclick="closeTxnExampleModal()" style="margin-top:12px; background:linear-gradient(135deg, #c59f54 0%, #9b7832 100%); border:none; color:#111; font-size:12.5px; font-weight:700; padding:7px 20px; border-radius:6px; cursor:pointer;">
+                        Got It
+                    </button>
                 </div>
             </div>
 
@@ -799,9 +830,9 @@
                                             <div style="font-size:13px; font-weight:700; color:#e2c178; text-transform:uppercase; margin-bottom:4px;">
                                                 <i class="fa fa-mobile"></i> Online UPI Payment
                                             </div>
-                                            <div>Account Name: <b style="color:#fff;">Dipta Bhandary</b></div>
+                                            <div>Account Name: <b style="color:#fff; -webkit-text-fill-color:#fff;">Dipta Bhandary</b></div>
                                             <div>
-                                                Mobile: <b style="color:#fff;">8420480075</b>
+                                                Mobile: <b style="color:#fff !important; -webkit-text-fill-color:#fff !important;">8420480075</b>
                                                 <button type="button" onclick="copyBankField('8420480075', this)" title="Copy Mobile Number" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#e2c178; font-size:10px; padding:1px 6px; border-radius:4px; cursor:pointer; margin-left:4px;">
                                                     <i class="fa fa-copy"></i> Copy
                                                 </button>
@@ -833,7 +864,7 @@
                                         <div>Bank: <b style="color:#fff;">PUNJAB NATIONAL BANK</b></div>
                                         <div>Branch: <b style="color:#fff;">NEW MARKET BRANCH</b></div>
                                         <div>
-                                            A/C Number: <b style="color:#fff;">0093000109098326</b>
+                                            A/C Number: <b style="color:#fff !important; -webkit-text-fill-color:#fff !important;">0093000109098326</b>
                                             <button type="button" onclick="copyBankField('0093000109098326', this)" title="Copy A/C Number" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#e2c178; font-size:10px; padding:1px 6px; border-radius:4px; cursor:pointer; margin-left:4px;">
                                                 <i class="fa fa-copy"></i> Copy
                                             </button>
@@ -843,6 +874,21 @@
                                             <button type="button" onclick="copyBankField('PUNB0009300', this)" title="Copy IFSC Code" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#e2c178; font-size:10px; padding:1px 6px; border-radius:4px; cursor:pointer; margin-left:4px;">
                                                 <i class="fa fa-copy"></i> Copy
                                             </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- HIGHLIGHTED WHATSAPP SCREENSHOT NOTE -->
+                                <div style="margin-top:12px; background:linear-gradient(135deg, rgba(34,197,94,0.16) 0%, rgba(20,83,45,0.32) 100%); border:1.5px solid #22c55e; border-left:5px solid #22c55e; border-radius:10px; padding:12px 14px; color:#f8fafc; font-size:12.5px; line-height:1.6; box-shadow:0 4px 15px rgba(34,197,94,0.15);">
+                                    <div style="font-size:13px; font-weight:800; color:#4ade80; text-transform:uppercase; letter-spacing:0.6px; margin-bottom:5px; display:flex; align-items:center; gap:6px;">
+                                        <i class="fa fa-whatsapp" style="font-size:17px;"></i> Mandatory: Send Payment Screenshot on WhatsApp
+                                    </div>
+                                    <div style="color:#e2e8f0;">
+                                        <div style="margin-bottom:3px;">
+                                            <i class="fa fa-caret-right" style="color:#4ade80;"></i> <b>Adventure Camping Candidates:</b> Send payment screenshot to <b style="color:#fde047 !important;">Prabir &mdash; <a href="https://wa.me/919831002109" target="_blank" style="color:#fde047 !important; -webkit-text-fill-color:#fde047 !important; text-decoration:underline;">9831002109</a></b>
+                                        </div>
+                                        <div>
+                                            <i class="fa fa-caret-right" style="color:#4ade80;"></i> <b>Other Courses (Basic Rock Climbing / Trekking / Practice Rope):</b> Send payment screenshot to <b style="color:#fde047 !important;">Dipta Bhandary &mdash; <a href="https://wa.me/918420480075" target="_blank" style="color:#fde047 !important; -webkit-text-fill-color:#fde047 !important; text-decoration:underline;">8420480075</a></b>
                                         </div>
                                     </div>
                                 </div>
@@ -860,9 +906,12 @@
                             <!-- Transaction Reference / UTR -->
                             <div>
                                 <label style="display:block; font-size:12px; font-weight:700; color:#cbd5e1; text-transform:uppercase; margin-bottom:6px;">Txn Ref / UTR No <span style="color:#ef4444;">*</span></label>
-                                <input type="text" id="modalPayTxnRef" class="cc-input-control" placeholder="e.g. 432819572841 (12-digit UPI Ref / UTR)" style="width:100%;" required />
-                                <div style="font-size:11px; color:#94a3b8; margin-top:4px; line-height:1.35;">
-                                    <i class="fa fa-info-circle" style="color:#e2c178;"></i> Example: <b style="color:#e2c178; font-family:monospace;">432819572841</b> (12-digit UPI Transaction ID / UTR No. shown in GPay / PhonePe / Bank receipt)
+                                <input type="text" id="modalPayTxnRef" class="cc-input-control" placeholder="e.g. 181656407363 (12-digit UPI Ref / UTR)" style="width:100%;" required />
+                                <div style="font-size:11px; color:#94a3b8; margin-top:5px; line-height:1.45;">
+                                    <i class="fa fa-info-circle" style="color:#e2c178;"></i> Example: <b style="color:#e2c178; font-family:monospace;">181656407363</b> (12-digit UPI Transaction ID / UTR No.)
+                                    <button type="button" onclick="openTxnExampleModal()" style="background:rgba(176,139,69,0.18); border:1px solid #b08b45; color:#fde047; font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:4px; cursor:pointer; margin-left:4px; display:inline-flex; align-items:center; gap:4px;" title="Click to view sample payment screenshot showing Transaction ID">
+                                        <i class="fa fa-eye"></i> View Example Photo
+                                    </button>
                                 </div>
                             </div>
 

@@ -348,6 +348,16 @@ $(document).ready(function () {
             if (modal) modal.style.display = 'flex';
         };
 
+        window.openTxnExampleModal = function () {
+            const modal = document.getElementById('txnExampleModal');
+            if (modal) modal.style.display = 'flex';
+        };
+
+        window.closeTxnExampleModal = function () {
+            const modal = document.getElementById('txnExampleModal');
+            if (modal) modal.style.display = 'none';
+        };
+
         window.copyUpiIdText = function (upiId) {
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(upiId);
