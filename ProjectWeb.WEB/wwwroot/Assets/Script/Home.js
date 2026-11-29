@@ -690,7 +690,7 @@ $(document).ready(function () {
         // and GPay ("You've exceeded the bank limit for this payment") strictly block unsigned web-to-app `upi://pay` deep-links
         // to personal/non-merchant UPI IDs (`@okicici`) and Bank IFSC VPAs (`@ifsc.npci`).
         // By copying the UPI ID / Bank Account to clipboard and launching the PhonePe/GPay app home screen directly via package intent,
-        // the transaction is treated as a 100% native in-app transfer (allowing up to ₹1,00,000 without any security decline).
+        // the transaction is treated as a 100% native in-app transfer (allowing up to 1,00,000 without any security decline).
         window.openNativePaymentAppHome = function (appType) {
             const ua = navigator.userAgent || '';
             const isAndroid = /Android/i.test(ua);
@@ -934,7 +934,7 @@ $(document).ready(function () {
                             const fee = b.totalCourseFee || b.TotalCourseFee || 4000;
                             const opt = document.createElement('option');
                             opt.value = id;
-                            opt.textContent = `${name} (${yr}) - Fee: ₹${fee}`;
+                            opt.textContent = `${name} (${yr}) - Fee: ${fee}`;
                             opt.setAttribute('data-fee', fee);
                             batchSelect.appendChild(opt);
                         });
@@ -1045,11 +1045,11 @@ $(document).ready(function () {
             const payAmtInput = document.getElementById("modalPayAmount");
             if (payAmount < 2000) {
                 if (payAmtInput) window.validateModalAdvancePayment(payAmtInput);
-                const minAdvMsg = "Minimum advance payment for registration is ₹2,000/- (Non-refundable). Registration is not allowed for advance payments below ₹2,000.";
+                const minAdvMsg = "Minimum advance payment for registration is 2,000/- (Non-refundable). Registration is not allowed for advance payments below 2,000.";
                 if (typeof Swal !== "undefined") {
                     Swal.fire({
-                        title: 'Minimum Advance ₹2,000 Required',
-                        html: `<div style="font-size:14.5px; line-height:1.6;">Our minimum advance amount is <b>₹2,000/-</b> (non-refundable).<br/>Please pay at least <b>₹2,000/-</b> to complete your course registration.</div>`,
+                        title: 'Minimum Advance 2,000 Required',
+                        html: `<div style="font-size:14.5px; line-height:1.6;">Our minimum advance amount is <b>2,000/-</b> (non-refundable).<br/>Please pay at least <b>2,000/-</b> to complete your course registration.</div>`,
                         icon: 'warning',
                         confirmButtonColor: '#b08b45'
                     });
@@ -1157,7 +1157,7 @@ $(document).ready(function () {
                                     </div>
                                     <div><b>Participant:</b> ${payload.FullName}</div>
                                     <div><b>Course:</b> ${cName} (${res.courseYear || new Date().getFullYear()})</div>
-                                    <div><b>Amount Paid:</b> ₹${payAmount.toFixed(2)} (${payMode}${payTxnRef ? ' - Ref: ' + payTxnRef : ''})</div>
+                                    <div><b>Amount Paid:</b> ${payAmount.toFixed(2)} (${payMode}${payTxnRef ? ' - Ref: ' + payTxnRef : ''})</div>
                                     ${emailNote}
                                 </div>
                             `,

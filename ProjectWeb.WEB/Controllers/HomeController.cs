@@ -572,7 +572,7 @@ namespace ProjectWeb.WEB.Controllers
                     return Json(new
                     {
                         success = false,
-                        message = "Minimum advance payment for course registration is ₹2,000/- (non-refundable). Registration is not allowed below ₹2,000."
+                        message = "Minimum advance payment for course registration is 2,000/- (non-refundable). Registration is not allowed below 2,000."
                     });
                 }
                 string enrollStatus = "CONFIRMED";
@@ -662,7 +662,7 @@ namespace ProjectWeb.WEB.Controllers
                             Email = createDto.Email,
                             PhoneNumber = createDto.Phone,
                             ClubActivityId = (int)req.ClubActivityId,
-                            Message = $"[{regNumber}] Course: {resolvedCourseName} ({resolvedCourseYear}) | Paid: ₹{paidAmount:N2} ({createDto.PaymentMode}, Ref: {createDto.TransactionReference}) | {combinedRemarks}"
+                            Message = $"[{regNumber}] Course: {resolvedCourseName} ({resolvedCourseYear}) | Paid: {paidAmount:N2} ({createDto.PaymentMode}, Ref: {createDto.TransactionReference}) | {combinedRemarks}"
                         });
                     }
                 }

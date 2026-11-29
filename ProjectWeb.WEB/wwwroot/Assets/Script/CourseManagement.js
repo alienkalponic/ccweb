@@ -29,9 +29,9 @@ $(document).ready(function () {
     // Helper: Currency formatting
     function formatMoney(amount) {
         const num = parseFloat(amount);
-        if (amount === null || amount === undefined || isNaN(num)) return '₹0.00';
+        if (amount === null || amount === undefined || isNaN(num)) return '0.00';
         const formatted = num.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-        return '₹' + formatted;
+        return '' + formatted;
     }
 
     // Helper: Date formatting
@@ -1577,7 +1577,9 @@ $(document).ready(function () {
                 quickReconfirmEnrollment(id, name, refund, fee, paid);
             });
 
+            let isResendingEnrollmentEmail = false;
             $(".btnResendEnrollmentEmail").off("click").on("click", function () {
+                if (isResendingEnrollmentEmail) return;
                 const id = $(this).data("id");
                 const name = $(this).data("name") || "Participant";
                 const email = ($(this).data("email") || "").toString().trim();
@@ -1596,7 +1598,8 @@ $(document).ready(function () {
                     cancelButtonColor: "#6c757d",
                     confirmButtonText: '<i class="fa fa-paper-plane"></i> Yes, Resend Mail'
                 }).then((result) => {
-                    if (result.isConfirmed) {
+                    if (result.isConfirmed && !isResendingEnrollmentEmail) {
+                        isResendingEnrollmentEmail = true;
                         showLoader();
                         $.ajax({
                             url: `${_BaseURL}/CourseManagement/ResendEnrollmentEmail?id=${id}`,
@@ -1610,7 +1613,10 @@ $(document).ready(function () {
                                     toastr.error(getApiErrorMessage(res, "Failed to resend confirmation email."), "Email Error");
                                 }
                             },
-                            error: handleAjaxError
+                            error: handleAjaxError,
+                            complete: function () {
+                                isResendingEnrollmentEmail = false;
+                            }
                         });
                     }
                 });
@@ -2274,7 +2280,9 @@ $(document).ready(function () {
             });
         }
 
+        let isSavingEnrollment = false;
         function saveEnrollment() {
+            if (isSavingEnrollment) return;
             const enrollId = parseInt($("#hdn_EnrollmentId").val()) || 0;
             const personId = parseInt($("#hdn_PersonId").val()) || 0;
             const existingPaymentId = parseInt($("#hdn_PaymentId").val()) || 0;
@@ -2409,6 +2417,9 @@ $(document).ready(function () {
 
             const endpoint = isEdit ? "/CourseManagement/UpdateEnrollment" : "/CourseManagement/CreateEnrollment";
 
+            isSavingEnrollment = true;
+            const $saveBtn = $("#btnSaveEnrollment");
+            $saveBtn.prop("disabled", true);
             showLoader();
             $.ajax({
                 url: _BaseURL + endpoint,
@@ -2436,7 +2447,11 @@ $(document).ready(function () {
                         toastr.error(getApiErrorMessage(res, "Operation failed."), "Error");
                     }
                 },
-                error: handleAjaxError
+                error: handleAjaxError,
+                complete: function () {
+                    isSavingEnrollment = false;
+                    $saveBtn.prop("disabled", false);
+                }
             });
         }
 
@@ -2568,7 +2583,7 @@ $(document).ready(function () {
             if (maxDue > 0 && entered > maxDue) {
                 $(this).addClass("is-invalid");
                 $("#pay_Amount_Validation")
-                    .text(`Payment amount (â‚¹${entered.toFixed(2)}) cannot exceed due amount (â‚¹${maxDue.toFixed(2)}).`)
+                    .text(`Payment amount (₹${entered.toFixed(2)}) cannot exceed due amount (₹${maxDue.toFixed(2)}).`)
                     .removeClass("d-none");
             } else {
                 $(this).removeClass("is-invalid");
@@ -2595,9 +2610,9 @@ $(document).ready(function () {
             if (maxDue > 0 && amount > maxDue) {
                 $("#pay_Amount").addClass("is-invalid");
                 $("#pay_Amount_Validation")
-                    .text(`Payment amount (â‚¹${amount.toFixed(2)}) cannot exceed due amount (â‚¹${maxDue.toFixed(2)}).`)
+                    .text(`Payment amount (₹${amount.toFixed(2)}) cannot exceed due amount (₹${maxDue.toFixed(2)}).`)
                     .removeClass("d-none");
-                toastr.warning(`Payment amount (â‚¹${amount.toFixed(2)}) cannot exceed due amount (â‚¹${maxDue.toFixed(2)}).`, "Validation Error");
+                toastr.warning(`Payment amount (₹${amount.toFixed(2)}) cannot exceed due amount (₹${maxDue.toFixed(2)}).`, "Validation Error");
                 return;
             }
 
@@ -3343,7 +3358,7 @@ $(document).ready(function () {
                                 <tr>
                                     <th class="text-center" style="width: 50px;">#</th>
                                     <th>Payment Date</th>
-                                    <th class="text-end">Amount (₹)</th>
+                                    <th class="text-end">Amount ()</th>
                                     <th class="text-center">Payment Mode</th>
                                     <th>Receipt / Txn Ref</th>
                                     <th class="text-center">Status</th>
