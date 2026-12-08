@@ -46,6 +46,24 @@ $(document).ready(function () {
         }
     }
 
+    // Helper: Calculate age in years from DateOfBirth or explicit age value
+    function calculateAge(dobVal, explicitAge) {
+        const parsedExplicit = parseInt(explicitAge, 10);
+        if (!isNaN(parsedExplicit) && parsedExplicit > 0 && parsedExplicit < 120) {
+            return parsedExplicit;
+        }
+        if (!dobVal) return "";
+        const raw = dobVal.toString().trim();
+        if (!raw || raw.startsWith("0001")) return "";
+        const dObj = new Date(raw);
+        if (isNaN(dObj.getTime()) || dObj.getFullYear() < 1900) return "";
+        const today = new Date();
+        let age = today.getFullYear() - dObj.getFullYear();
+        const mDiff = today.getMonth() - dObj.getMonth();
+        if (mDiff < 0 || (mDiff === 0 && today.getDate() < dObj.getDate())) age--;
+        return (age > 0 && age < 120) ? age : "";
+    }
+
     // Helper: Dynamic Course Accountant / Payment Receiver System
     let PAYMENT_RECEIVERS = {
         "1": "Dipto",
@@ -1418,6 +1436,7 @@ $(document).ready(function () {
                     const rawG = (item.Gender || item.gender || item.Person?.Gender || item.person?.Gender || "").toString().trim().toUpperCase();
                     const normG = (rawG === "M" || rawG === "MALE") ? "MALE"
                                 : (rawG === "F" || rawG === "FEMALE") ? "FEMALE"
+                                : (rawG === "O" || rawG === "OTHER") ? "OTHER"
                                 : rawG;
                     return normG === filterGender;
                 });
@@ -1433,8 +1452,9 @@ $(document).ready(function () {
                 });
             }
 
+            const isParticipantsPage = action_name === "participants";
             if (filteredList.length === 0) {
-                $tbody.html('<tr><td colspan="11" class="text-center py-4 text-muted">No enrollments found.</td></tr>');
+                $tbody.html(`<tr><td colspan="${isParticipantsPage ? 12 : 11}" class="text-center py-4 text-muted">No enrollments found.</td></tr>`);
                 $("#enrollRecordInfo").text("Showing 0 records");
                 $("#enrollPagination").empty();
                 return;
@@ -1455,6 +1475,15 @@ $(document).ready(function () {
                 const isCancelled = item.EnrollmentStatus === "CANCELLED" || item.Status === "CANCELLED";
 
                 const participantName = item.ParticipantName || item.FullName || item.Name || item.Person?.FullName || item.Person?.Name || item.Person?.ParticipantName || item.person?.FullName || item.person?.Name || '-';
+                const dobVal = item.DateOfBirth || item.dateOfBirth || item.Person?.DateOfBirth || item.person?.DateOfBirth || '';
+                const explicitAge = item.Age ?? item.age ?? item.Person?.Age ?? item.person?.Age;
+                const ageYears = calculateAge(dobVal, explicitAge);
+                const ageText = ageYears !== "" ? `${ageYears} yrs` : '-';
+                const rawGender = (item.Gender || item.gender || item.Person?.Gender || item.person?.Gender || "").toString().trim().toUpperCase();
+                const genderDisplay = (rawGender === "M" || rawGender === "MALE") ? "Male"
+                    : (rawGender === "F" || rawGender === "FEMALE") ? "Female"
+                    : (rawGender === "O" || rawGender === "OTHER") ? "Other"
+                    : (rawGender || "-");
                 const phone = item.Phone || item.PhoneNumber || item.Person?.Phone || item.Person?.PhoneNumber || item.person?.Phone || item.person?.PhoneNumber || '-';
                 const email = item.Email || item.Person?.Email || item.person?.Email || '';
                 const courseName = item.CourseName || item.Course?.CourseName || item.BatchName || '-';
@@ -1494,6 +1523,7 @@ $(document).ready(function () {
                     <tr class="${rowClass}" style="${rowStyle}">
                         <td><span class="badge bg-light text-dark border font-monospace">${item.RegistrationNumber || 'REG-#' + (item.CourseEnrollmentId || item.EnrollmentId)}</span></td>
                         <td class="font-weight-bold text-dark">${participantName}</td>
+                        ${isParticipantsPage ? `<td class="small text-center">${ageText}<br/><span class="text-muted">${genderDisplay}</span></td>` : ''}
                         <td class="small">${phone}<br/><span class="text-muted">${email}</span></td>
                         <td>${courseName}<br/><span class="badge bg-light text-muted border">${courseYear}</span></td>
                         <td>${formatDateDisplay(item.RegistrationDate)}</td>
@@ -1686,7 +1716,7 @@ $(document).ready(function () {
 
                     const rawDob = (p.DateOfBirth || e.DateOfBirth || "").toString();
                     let dobDisplay = "";
-                    let calcAge = p.Age || e.Age || "";
+                    const calcAge = calculateAge(rawDob, p.Age || e.Age);
                     if (rawDob && !rawDob.startsWith("0001")) {
                         const dObj = new Date(rawDob);
                         if (!isNaN(dObj.getTime()) && dObj.getFullYear() >= 1900) {
@@ -1694,13 +1724,6 @@ $(document).ready(function () {
                             const mm = String(dObj.getMonth() + 1).padStart(2, '0');
                             const yyyy = dObj.getFullYear();
                             dobDisplay = `${dd}/${mm}/${yyyy}`;
-                            if (!calcAge) {
-                                const today = new Date();
-                                let a = today.getFullYear() - yyyy;
-                                const mDiff = today.getMonth() - dObj.getMonth();
-                                if (mDiff < 0 || (mDiff === 0 && today.getDate() < dObj.getDate())) a--;
-                                if (a > 0 && a < 120) calcAge = a;
-                            }
                         }
                     }
 
@@ -2474,6 +2497,7 @@ $(document).ready(function () {
                         const email = p.Email || e.Email || '-';
                         const gender = p.Gender || e.Gender || '-';
                         const dob = p.DateOfBirth || e.DateOfBirth;
+                        const viewAge = calculateAge(dob, p.Age || e.Age);
                         const guardian = p.FatherMotherName || p.FatherOrMotherName || e.FatherMotherName || e.FatherOrMotherName || '-';
                         const address = p.Address || e.Address || '-';
                         const profession = p.Profession || e.Profession || '-';
@@ -2490,7 +2514,7 @@ $(document).ready(function () {
                             <div class="col-md-4"><strong>Phone:</strong> ${phone}</div>
                             <div class="col-md-4"><strong>Email:</strong> ${email}</div>
                             <div class="col-md-4"><strong>Gender:</strong> ${gender}</div>
-                            <div class="col-md-4"><strong>Date of Birth:</strong> ${formatDateDisplay(dob)}</div>
+                            <div class="col-md-4"><strong>Date of Birth:</strong> ${formatDateDisplay(dob) || '-'}${viewAge !== "" ? ` (${viewAge} yrs)` : ''}</div>
                             <div class="col-md-4"><strong>Guardian Name:</strong> ${guardian}</div>
                             <div class="col-md-6"><strong>Address:</strong> ${address}</div>
                             <div class="col-md-3"><strong>Profession:</strong> ${profession}</div>
@@ -3741,6 +3765,7 @@ $(document).ready(function () {
     if (controller_name === "coursemanagement" && action_name === "expenses") {
         let currentPage = 1;
         const pageSize = 10;
+        let cachedExpensesById = {};
 
         loadCourseDropdowns(["#expense_FilterCourse"]);
         loadBatchDropdowns(["#ddl_ExpenseBatch"]);
@@ -3762,7 +3787,7 @@ $(document).ready(function () {
         });
 
         $("#btnResetExpenses").on("click", function () {
-            $("#expense_FilterCourse").val("");
+            $("#expense_FilterCourse").val("").trigger("change");
             $("#expense_FilterYear").val("");
             $("#expense_FilterCategory").val("");
             $("#expense_FilterPaymentMode").val("");
@@ -3775,6 +3800,14 @@ $(document).ready(function () {
 
         $("#btnSaveExpense").on("click", function () {
             saveExpense();
+        });
+
+        $("#btnEditFromViewExpense").on("click", function () {
+            const id = parseInt($("#hdn_ViewExpenseId").val()) || 0;
+            $("#viewExpenseModal").modal("hide");
+            if (id > 0) {
+                editExpense(id);
+            }
         });
 
         function loadExpenses(page) {
@@ -3812,6 +3845,7 @@ $(document).ready(function () {
         function bindExpensesTable(list, page, totalRecords) {
             const $tbody = $("#tbl_Expenses tbody");
             $tbody.empty();
+            cachedExpensesById = {};
 
             if (list.length === 0) {
                 $tbody.html('<tr><td colspan="9" class="text-center py-4 text-muted">No expenses recorded.</td></tr>');
@@ -3824,20 +3858,28 @@ $(document).ready(function () {
             const startIndex = (page - 1) * pageSize;
 
             list.forEach((item) => {
+                const expId = item.ExpenseId || item.CourseExpenseId || item.Id || 0;
+                if (expId) cachedExpensesById[expId] = item;
+
                 html += `
                     <tr>
                         <td>${formatDateDisplay(item.ExpenseDate)}</td>
-                        <td>${item.CourseName || '-'}<br/><span class="badge bg-light text-muted border">${item.CourseYear || '-'}</span></td>
-                        <td><span class="badge bg-secondary">${item.ExpenseCategory || 'General'}</span></td>
-                        <td class="font-weight-bold text-dark">${item.Description || '-'}</td>
+                        <td>${escapeHtml(item.CourseName || '-')}<br/><span class="badge bg-light text-muted border">${escapeHtml(String(item.CourseYear || '-'))}</span></td>
+                        <td><span class="badge bg-secondary">${escapeHtml(item.ExpenseCategory || 'General')}</span></td>
+                        <td class="font-weight-bold text-dark">${escapeHtml(item.Description || '-')}</td>
                         <td class="text-end font-weight-bold text-danger">${formatMoney(item.Amount)}</td>
-                        <td>${getReceiverName(item.PaidBy) || item.PaidBy || '-'}</td>
-                        <td class="text-center"><span class="badge bg-info text-dark">${item.PaymentMode || 'CASH'}</span></td>
-                        <td class="small text-muted">${item.Remarks || '-'}</td>
+                        <td>${escapeHtml(getReceiverName(item.PaidBy) || item.PaidBy || '-')}</td>
+                        <td class="text-center"><span class="badge bg-info text-dark">${escapeHtml(item.PaymentMode || 'CASH')}</span></td>
+                        <td class="small text-muted">${escapeHtml(item.Remarks || '-')}</td>
                         <td class="text-center">
-                            <button type="button" class="btn btn-sm btn-outline-primary btnEditExpense" data-id="${item.CourseExpenseId}" title="Edit Expense">
-                                <i class="fa fa-pencil"></i>
-                            </button>
+                            <div class="btn-group btn-group-sm">
+                                <button type="button" class="btn btn-outline-info btnViewExpense" data-id="${expId}" title="View Expense">
+                                    <i class="fa fa-eye"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-primary btnEditExpense" data-id="${expId}" title="Edit Expense">
+                                    <i class="fa fa-pencil"></i>
+                                </button>
+                            </div>
                         </td>
                     </tr>
                 `;
@@ -3851,16 +3893,113 @@ $(document).ready(function () {
                 loadExpenses(currentPage);
             });
 
+            $(".btnViewExpense").off("click").on("click", function () {
+                const id = $(this).data("id");
+                viewExpense(id);
+            });
+
             $(".btnEditExpense").off("click").on("click", function () {
                 const id = $(this).data("id");
                 editExpense(id);
             });
         }
 
+        function resolveExpenseById(id, callback) {
+            const numId = parseInt(id, 10) || 0;
+            if (numId > 0 && cachedExpensesById[numId]) {
+                callback(cachedExpensesById[numId]);
+                return;
+            }
+            if (numId <= 0) {
+                toastr.warning("Invalid expense ID.", "Warning");
+                return;
+            }
+            showLoader();
+            $.ajax({
+                url: `${_BaseURL}/CourseManagement/GetCourseExpenseById?id=${numId}`,
+                type: "GET",
+                dataType: "json",
+                success: function (res) {
+                    hideLoader();
+                    const list = extractList(res);
+                    let ex = null;
+                    if (list && list.length > 0) {
+                        ex = list.find(x => (parseInt(x.ExpenseId || x.CourseExpenseId || x.Id, 10) || 0) === numId) || null;
+                    } else {
+                        const obj = extractObject(res);
+                        if (obj && (parseInt(obj.ExpenseId || obj.CourseExpenseId || obj.Id, 10) || 0) === numId) {
+                            ex = obj;
+                        }
+                    }
+                    if (ex) {
+                        callback(ex);
+                    } else {
+                        toastr.warning("Could not load expense details.", "Warning");
+                    }
+                },
+                error: handleAjaxError
+            });
+        }
+
+        function viewExpense(id) {
+            resolveExpenseById(id, function (ex) {
+                const expId = ex.ExpenseId || ex.CourseExpenseId || ex.Id || id;
+                const paidByDisplay = getReceiverName(ex.PaidBy) || ex.PaidBy || "-";
+                const courseYearText = ex.CourseYear ? ` (${ex.CourseYear})` : "";
+                $("#hdn_ViewExpenseId").val(expId);
+                $("#view_ExpenseContent").html(`
+                    <div class="col-md-4 col-sm-6">
+                        <small class="text-muted d-block">Expense Date</small>
+                        <span class="fw-semibold text-dark">${escapeHtml(formatDateDisplay(ex.ExpenseDate) || "-")}</span>
+                    </div>
+                    <div class="col-md-4 col-sm-6">
+                        <small class="text-muted d-block">Course &amp; Batch</small>
+                        <span class="fw-semibold text-dark">${escapeHtml((ex.CourseName || "-") + courseYearText)}</span>
+                    </div>
+                    <div class="col-md-4 col-sm-6">
+                        <small class="text-muted d-block">Category</small>
+                        <span class="badge bg-secondary">${escapeHtml(ex.ExpenseCategory || "General")}</span>
+                    </div>
+                    <div class="col-md-4 col-sm-6">
+                        <small class="text-muted d-block">Amount</small>
+                        <span class="h5 fw-bold text-danger mb-0">${formatMoney(ex.Amount)}</span>
+                    </div>
+                    <div class="col-md-4 col-sm-6">
+                        <small class="text-muted d-block">Paid By</small>
+                        <span class="fw-semibold text-dark">${escapeHtml(paidByDisplay)}</span>
+                    </div>
+                    <div class="col-md-4 col-sm-6">
+                        <small class="text-muted d-block">Payment Mode</small>
+                        <span class="badge bg-info text-dark">${escapeHtml(ex.PaymentMode || "CASH")}</span>
+                    </div>
+                    <div class="col-md-12">
+                        <small class="text-muted d-block mb-1">Description</small>
+                        <div class="border rounded p-2 bg-light text-dark" style="white-space: pre-wrap; word-break: break-word;">${escapeHtml(ex.Description || "-")}</div>
+                    </div>
+                    <div class="col-md-12">
+                        <small class="text-muted d-block mb-1">Remarks</small>
+                        <div class="border rounded p-2 bg-light text-muted" style="white-space: pre-wrap; word-break: break-word;">${escapeHtml(ex.Remarks || "-")}</div>
+                    </div>
+                `);
+                $("#viewExpenseModal").modal("show");
+            });
+        }
+
+        function setExpenseDateInput(dateStr) {
+            const val = dateStr || "";
+            $("#txt_ExpenseDate").val(val);
+            const fp = $("#txt_ExpenseDate")[0] && $("#txt_ExpenseDate")[0]._flatpickr;
+            if (fp) {
+                fp.setDate(val || null, false);
+            }
+        }
+
         function resetExpenseModal() {
             $("#hdn_CourseExpenseId").val("0");
-            $("#ddl_ExpenseBatch").val("");
-            $("#txt_ExpenseDate").val(new Date().toISOString().substring(0, 10));
+            $("#ddl_ExpenseBatch").val("").trigger("change");
+            const _today = new Date();
+            const _todayStr = _today.getFullYear() + '-' + String(_today.getMonth() + 1).padStart(2, '0') + '-' + String(_today.getDate()).padStart(2, '0');
+            setExpenseDateInput(_todayStr);
             populateExpenseCategoryDropdown("#ddl_ExpenseCategory", "-- Select Category --");
             $("#txt_ExpenseAmount").val("");
             populateReceiverDropdown("#txt_PaidBy", "-- Select Paid By --");
@@ -3872,35 +4011,33 @@ $(document).ready(function () {
         }
 
         function editExpense(id) {
-            showLoader();
-            $.ajax({
-                url: `${_BaseURL}/CourseManagement/GetCourseExpenseById?id=${id}`,
-                type: "GET",
-                dataType: "json",
-                success: function (res) {
-                    hideLoader();
-                    const ex = extractObject(res);
-                    if (ex) {
-                        $("#hdn_CourseExpenseId").val(ex.CourseExpenseId);
-                        $("#ddl_ExpenseBatch").val(ex.CourseBatchId);
-                        $("#txt_ExpenseDate").val(ex.ExpenseDate ? ex.ExpenseDate.substring(0, 10) : "");
-                        populateExpenseCategoryDropdown("#ddl_ExpenseCategory", "-- Select Category --");
-                        if (ex.ExpenseCategory) {
-                            $("#ddl_ExpenseCategory").val(ex.ExpenseCategory);
-                        }
-                        $("#txt_ExpenseAmount").val(ex.Amount);
-                        populateReceiverDropdown("#txt_PaidBy", "-- Select Paid By --", ex.PaidBy);
-                        $("#ddl_ExpensePaymentMode").val(ex.PaymentMode || "CASH");
-                        $("#txt_ExpenseDescription").val(ex.Description);
-                        $("#txt_ExpenseRemarks").val(ex.Remarks);
+            resolveExpenseById(id, function (ex) {
+                const expId = ex.ExpenseId || ex.CourseExpenseId || ex.Id || id;
+                $("#hdn_CourseExpenseId").val(expId);
 
-                        $("#expenseModalTitle").html('<i class="fa fa-pencil"></i> Edit Course Expense');
-                        $("#expenseModal").modal("show");
-                    } else {
-                        toastr.warning("Could not load expense details.", "Warning");
+                const batchId = ex.CourseBatchId ? String(ex.CourseBatchId) : "";
+                if (batchId) {
+                    if ($("#ddl_ExpenseBatch").find(`option[value="${batchId}"]`).length === 0) {
+                        const label = `${ex.CourseName || 'Batch'} ${ex.CourseYear ? '(' + ex.CourseYear + ')' : ''}`.trim();
+                        $("#ddl_ExpenseBatch").append(`<option value="${escapeHtml(batchId)}">${escapeHtml(label)}</option>`);
                     }
-                },
-                error: handleAjaxError
+                    $("#ddl_ExpenseBatch").val(batchId).trigger("change");
+                } else {
+                    $("#ddl_ExpenseBatch").val("").trigger("change");
+                }
+
+                const expDateStr = ex.ExpenseDate ? ex.ExpenseDate.toString().substring(0, 10) : "";
+                setExpenseDateInput(expDateStr);
+
+                populateExpenseCategoryDropdown("#ddl_ExpenseCategory", "-- Select Category --", ex.ExpenseCategory || "");
+                $("#txt_ExpenseAmount").val(ex.Amount !== undefined && ex.Amount !== null ? ex.Amount : "");
+                populateReceiverDropdown("#txt_PaidBy", "-- Select Paid By --", ex.PaidBy || "");
+                $("#ddl_ExpensePaymentMode").val(ex.PaymentMode || "CASH");
+                $("#txt_ExpenseDescription").val(ex.Description || "");
+                $("#txt_ExpenseRemarks").val(ex.Remarks || "");
+
+                $("#expenseModalTitle").html('<i class="fa fa-pencil"></i> Edit Course Expense');
+                $("#expenseModal").modal("show");
             });
         }
 
@@ -3921,6 +4058,7 @@ $(document).ready(function () {
             }
 
             const dto = {
+                ExpenseId: expenseId,
                 CourseExpenseId: expenseId,
                 CourseBatchId: batchId,
                 ExpenseDate: expenseDate,

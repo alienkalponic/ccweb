@@ -385,6 +385,7 @@ namespace ProjectWeb.Domain.DTO.CourseManagement
     public class CourseExpenseDto
     {
         public long CourseExpenseId { get; set; }
+        public long ExpenseId { get => CourseExpenseId; set { if (value > 0 && CourseExpenseId == 0) CourseExpenseId = value; } }
         public long CourseBatchId { get; set; }
         public string CourseName { get; set; } = string.Empty;
         public int CourseYear { get; set; }
@@ -415,6 +416,7 @@ namespace ProjectWeb.Domain.DTO.CourseManagement
     public class UpdateCourseExpenseDto : AddCourseExpenseDto
     {
         public long CourseExpenseId { get; set; }
+        public long ExpenseId { get => CourseExpenseId; set { if (value > 0) CourseExpenseId = value; } }
     }
 
     // ==========================================

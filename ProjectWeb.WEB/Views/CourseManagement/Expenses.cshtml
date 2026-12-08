@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "Expenses Management";
     Layout = "~/Views/Shared/Admin_Layout.cshtml";
 }
@@ -228,7 +228,7 @@
                                 <th style="min-width: 130px;">Paid By</th>
                                 <th style="min-width: 100px;" class="text-center">Mode</th>
                                 <th style="min-width: 140px;">Remarks</th>
-                                <th style="min-width: 100px;" class="text-center">Actions</th>
+                                <th style="min-width: 115px;" class="text-center">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -262,7 +262,7 @@
                             </div>
                             <h4 class="modal-title fw-bold m-0" id="expenseModalTitle" style="font-family: var(--admin-font-heading); color: var(--admin-text-main, #1e293b);">Add Course Expense</h4>
                         </div>
-                        <button type="button" class="btn-close ms-auto border-0 bg-transparent text-muted btnModalClose" aria-label="Close" style="font-size: 1.5rem; line-height: 1;">
+                        <button type="button" class="btn-close ms-auto border-0 bg-transparent text-muted btnModalClose" data-bs-dismiss="modal" aria-label="Close" style="font-size: 1.5rem; line-height: 1;">
                             <span aria-hidden="true">&times;</span>
                         </button>
                     </div>
@@ -337,6 +337,41 @@
                     <button type="button" class="btn btn-primary px-4 fw-semibold" id="btnSaveExpense">
                         <i class="fa fa-save me-1"></i> Save Expense
                     </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- View Expense Details Modal -->
+    <div class="modal fade" id="viewExpenseModal" tabindex="-1" role="dialog" aria-labelledby="viewExpenseModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: var(--admin-radius-lg, 12px);">
+                <div class="modal-header border-bottom-0 pb-0" style="padding: 1.5rem 1.5rem 0.5rem 1.5rem;">
+                    <div class="d-flex align-items-center w-100">
+                        <div class="modal-title-container d-flex align-items-center">
+                            <div class="icon-box bg-info-soft text-info me-3 rounded-circle d-flex align-items-center justify-content-center" style="width: 45px; height: 45px; background: rgba(13, 202, 240, 0.12);">
+                                <i class="fa fa-eye fs-4 text-info"></i>
+                            </div>
+                            <h4 class="modal-title fw-bold m-0" id="viewExpenseModalTitle" style="font-family: var(--admin-font-heading); color: var(--admin-text-main, #1e293b);">Expense Details</h4>
+                        </div>
+                        <button type="button" class="btn-close ms-auto border-0 bg-transparent text-muted btnModalClose" data-bs-dismiss="modal" aria-label="Close" style="font-size: 1.5rem; line-height: 1;">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="modal-body p-4 bg-light">
+                    <input type="hidden" id="hdn_ViewExpenseId" value="0" />
+                    <div class="bg-white rounded p-3 shadow-sm">
+                        <div class="row g-3" id="view_ExpenseContent"></div>
+                    </div>
+                </div>
+
+                <div class="modal-footer bg-light border-top-0 px-4 py-3">
+                    <button type="button" class="btn btn-primary px-4 fw-semibold" id="btnEditFromViewExpense">
+                        <i class="fa fa-pencil me-1"></i> Edit Expense
+                    </button>
+                    <button type="button" class="btn btn-secondary px-4 fw-semibold" data-bs-dismiss="modal">Close</button>
                 </div>
             </div>
         </div>

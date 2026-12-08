@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "Course Officials Management";
     Layout = "~/Views/Shared/Admin_Layout.cshtml";
 }
@@ -206,6 +206,12 @@
                             <option value="PARTIAL">Partial</option>
                             <option value="COMPLETED">Completed</option>
                         </select>
+                        <select id="enroll_FilterGender" class="form-select form-select-sm" style="width: 105px;">
+                            <option value="">Gender</option>
+                            <option value="MALE">Male</option>
+                            <option value="FEMALE">Female</option>
+                            <option value="OTHER">Other</option>
+                        </select>
                         <div class="input-group input-group-sm" style="width: 220px;">
                             <input type="text" id="enroll_Search" class="form-control" placeholder="Search official..." />
                             <button class="btn btn-outline-secondary" type="button" id="btnFilterEnrollment" title="Search"><i class="fa fa-search"></i></button>
@@ -296,7 +302,15 @@
                                 <label class="form-label fw-semibold">Email Address</label>
                                 <input type="email" class="form-control" id="txt_PersonEmail" placeholder="email@domain.com" />
                             </div>
-                            <div class="col-md-6 col-sm-12">
+                            <div class="col-md-3 col-sm-6">
+                                <label class="form-label fw-semibold">Gender</label>
+                                <select id="ddl_PersonGender" class="form-select">
+                                    <option value="MALE">Male</option>
+                                    <option value="FEMALE">Female</option>
+                                    <option value="OTHER">Other</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3 col-sm-6">
                                 <label class="form-label fw-semibold">Food Habit</label>
                                 <select id="ddl_FoodHabit" class="form-select">
                                     <option value="VEG">Veg</option>
@@ -306,7 +320,6 @@
 
                             <!-- Off/Hidden Fields -->
                             <div style="display:none;">
-                                <select id="ddl_PersonGender"><option value="MALE">Male</option></select>
                                 <input type="text" id="txt_PersonDOB" />
                                 <input type="text" id="txt_FatherMotherName" />
                                 <input type="text" id="txt_Profession" />
