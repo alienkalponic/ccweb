@@ -1,4 +1,4 @@
-﻿@model ProjectWeb.Domain.Model.MultipleModel
+@model ProjectWeb.Domain.Model.MultipleModel
 @inject IConfiguration Configuration
 @{
     var dto = Model?.AchievementDetailsGalleryDtos;
@@ -125,7 +125,7 @@
                     <img src="@Url.Content("~/Assets/images/CCLogo.png")" alt="Logo" class="print-doc-logo" />
                     <div>
                         <div class="print-doc-org">CLIMBERS' CIRCLE</div>
-                        <div class="print-doc-tagline">Built on Rock, Proven in the Mountains â€” A Legacy Carved Over Fifty Years</div>
+                        <div class="print-doc-tagline">Built on Rock, Proven in the Mountains &mdash; A Legacy Carved Over <strong style="color:#b08b45;">50</strong> Years</div>
                     </div>
                 </div>
                 <div class="print-doc-meta">

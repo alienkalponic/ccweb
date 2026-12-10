@@ -5,7 +5,51 @@
                 <img src="~/Assets/images/CCLogo.png" alt="Logo" class="animate__animated animate__flip logo"><div class="brand-text-wrap">
                     <span class="brand-text">CLIMBERS' CIRCLE</span>
                     <small class="brand-tagline">
-                        Built on Rock, Proven in the Mountains,<br> a Legacy Carved Over Fifty Years
+                        Built on Rock, Proven in the Mountains,<br> a Legacy Carved Over
+                        <span class="golden-50" aria-label="50"><svg class="golden-50-svg" viewBox="6 5 106 76" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="50">
+                                <defs>
+                                    <!-- Metallic 3D gold base gradient -->
+                                    <linearGradient id="gold50Base" gradientUnits="userSpaceOnUse" x1="8" y1="6" x2="112" y2="78">
+                                        <stop offset="0%" stop-color="#fff4b8" />
+                                        <stop offset="22%" stop-color="#e8bc4c" />
+                                        <stop offset="48%" stop-color="#b8841c" />
+                                        <stop offset="72%" stop-color="#f7d774" />
+                                        <stop offset="100%" stop-color="#9e6d10" />
+                                    </linearGradient>
+
+                                    <!-- Animated bright shine sweep overlay -->
+                                    <linearGradient id="gold50Shine" gradientUnits="userSpaceOnUse" x1="-90" y1="0" x2="0" y2="35">
+                                        <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+                                        <stop offset="38%" stop-color="#fffbe0" stop-opacity="0.18" />
+                                        <stop offset="50%" stop-color="#ffffff" stop-opacity="0.96" />
+                                        <stop offset="62%" stop-color="#fff3b0" stop-opacity="0.22" />
+                                        <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+                                        <animate attributeName="x1" values="-90;150" dur="2.3s" repeatCount="indefinite" />
+                                        <animate attributeName="x2" values="0;240" dur="2.3s" repeatCount="indefinite" />
+                                    </linearGradient>
+
+                                    <!-- Shared exact calligraphic 50 geometry -->
+                                    <g id="gold50Shapes">
+                                        <!-- Calligraphic Italic 5 -->
+                                        <path d="M 59 6 C 51 12, 39 14, 29 13 L 18 39 C 25 36, 35 37, 41 42 C 45 46, 45 54, 39 59 C 33 64, 22 64, 17 59 C 14 56, 14 52, 16 50 C 19 52, 22 50, 22 47 C 22 43, 16 41, 11 44 C 7 47, 7 56, 13 62 C 21 69, 36 70, 46 62 C 55 55, 56 41, 47 34 C 41 29, 32 29, 24 31 L 28 21 C 38 22, 50 20, 58 9 Z" />
+                                        <!-- Calligraphic Italic 0 -->
+                                        <path fill-rule="evenodd" transform="rotate(14 86 39)" d="M 86 8 A 22 31 0 1 1 85.9 8 Z M 86 14 A 11 25 0 1 0 86.1 14 Z" />
+                                        <!-- Flowing Ribbon Swash Underline -->
+                                        <path d="M 38 78 C 44 68, 55 66, 66 71 C 78 76, 91 74, 101 66 C 92 77, 77 79, 64 74 C 54 70, 44 71, 38 78 Z" />
+                                    </g>
+                                </defs>
+
+                                <!-- Deep 3D Extrusion / Shadow Layer -->
+                                <use href="#gold50Shapes" transform="translate(2.6, 2.8)" fill="#160e02" opacity="0.92" />
+                                <use href="#gold50Shapes" transform="translate(1.4, 1.5)" fill="#5c3e08" />
+
+                                <!-- Metallic Gold Face -->
+                                <use href="#gold50Shapes" fill="url(#gold50Base)" stroke="#fff0a8" stroke-width="0.6" stroke-linejoin="round" />
+
+                                <!-- Sweeping Continuous Shine -->
+                                <use href="#gold50Shapes" fill="url(#gold50Shine)" />
+                            </svg>
+                        </span> Years
                     </small>
                 </div>
             </a>
