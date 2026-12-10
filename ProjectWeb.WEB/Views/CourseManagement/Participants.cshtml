@@ -196,12 +196,14 @@
                             <option value="CANCELLED">Cancelled</option>
                             <option value="COMPLETED">Completed</option>
                             <option value="WAITING">Waiting</option>
+                            <option value="SPECIAL_CONSIDERATION">Special Consideration</option>
                         </select>
                         <select id="enroll_FilterPaymentStatus" class="form-select form-select-sm" style="width: 110px;">
                             <option value="">Payment</option>
                             <option value="PENDING">Pending</option>
                             <option value="PARTIAL">Partial</option>
                             <option value="COMPLETED">Completed</option>
+                            <option value="FREE">Free</option>
                         </select>
                         <select id="enroll_FilterGender" class="form-select form-select-sm" style="width: 105px;">
                             <option value="">Gender</option>
@@ -218,6 +220,9 @@
                             <button class="btn btn-outline-secondary" type="button" id="btnFilterEnrollment" title="Search"><i class="fa fa-search"></i></button>
                             <button class="btn btn-outline-secondary" type="button" id="btnResetEnrollment" title="Reset"><i class="fa fa-refresh"></i></button>
                         </div>
+                        <button type="button" class="btn btn-success btn-sm btn-add-page px-3 fw-semibold" id="btnExportParticipantsExcel" disabled title="Select a course in filter to download Excel">
+                            <i class="fa fa-file-excel-o me-1"></i> Export Excel
+                        </button>
                         <button type="button" class="btn btn-primary btn-sm btn-add-page px-3 fw-semibold" id="btnAddNewEnrollment">
                             <i class="fa fa-user-plus me-1"></i> New Enrollment
                         </button>
@@ -383,6 +388,7 @@
                                     <option value="WAITING">WAITING</option>
                                     <option value="COMPLETED">COMPLETED</option>
                                     <option value="CANCELLED">CANCELLED</option>
+                                    <option value="SPECIAL_CONSIDERATION">SPECIAL CONSIDERATION (FREE)</option>
                                 </select>
                             </div>
                             <div class="col-md-6 col-sm-12">

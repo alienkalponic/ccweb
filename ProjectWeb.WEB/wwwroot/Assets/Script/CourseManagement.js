@@ -122,6 +122,14 @@ $(document).ready(function () {
         return true;
     }
 
+    function isSpecialConsideration(itemOrStatus) {
+        const st = (typeof itemOrStatus === "string"
+            ? itemOrStatus
+            : (itemOrStatus?.EnrollmentStatus || itemOrStatus?.Status || itemOrStatus?.enrollmentStatus || itemOrStatus?.status || ""))
+            .toString().trim().toUpperCase();
+        return st === "SPECIAL_CONSIDERATION" || st === "SPECIAL CONSIDERATION";
+    }
+
     function isParticipantMatchSegment(e, cId, cName) {
         if (!e) return false;
         const eCId = e.CourseId || e.Course?.CourseId || e.CourseBatch?.CourseId || 0;
@@ -688,7 +696,7 @@ $(document).ready(function () {
                             let activeDueTotal = 0;
                             if (enrollList.length > 0) {
                                 activeParticipants.forEach(e => {
-                                    const fee = e.TotalCourseFee ?? e.CourseFee ?? e.TotalFee ?? 0;
+                                    const fee = isSpecialConsideration(e) ? 0 : (e.TotalCourseFee ?? e.CourseFee ?? e.TotalFee ?? 0);
                                     let paid = e.TotalPaid ?? e.PaidAmount ?? e.Paid ?? 0;
                                     if ((paid === 0 || paid === undefined || paid === null) && Array.isArray(e.Payments) && e.Payments.length > 0) {
                                         paid = e.Payments.reduce((s, p) => s + (p.Amount || 0), 0);
@@ -744,7 +752,7 @@ $(document).ready(function () {
                                         let calcDue = 0;
                                         let calcPaid = 0;
                                         segActiveList.forEach(e => {
-                                            const fee = parseFloat(e.TotalCourseFee ?? e.CourseFee ?? e.TotalFee ?? 4000) || 0;
+                                            const fee = isSpecialConsideration(e) ? 0 : (parseFloat(e.TotalCourseFee ?? e.CourseFee ?? e.TotalFee ?? 4000) || 0);
                                             let paid = parseFloat(e.TotalPaid ?? e.PaidAmount ?? e.Paid ?? 0) || 0;
                                             if (paid <= 0 && Array.isArray(e.Payments) && e.Payments.length > 0) {
                                                 paid = e.Payments.reduce((s, p) => s + (parseFloat(p.Amount) || 0), 0);
@@ -1236,6 +1244,82 @@ $(document).ready(function () {
     if (controller_name === "coursemanagement" && (action_name === "participants" || action_name === "officials")) {
         let currentPage = 1;
         const pageSize = 10;
+        let currentParticipantsFilteredList = [];
+
+        function updateExportExcelButtonState() {
+            const $btn = $("#btnExportParticipantsExcel");
+            if ($btn.length === 0) return;
+            const hasCourse = !!($("#enroll_FilterCourse").val() || "").toString().trim();
+            $btn.prop("disabled", !hasCourse);
+            $btn.attr("title", hasCourse ? "Download filtered participants Excel" : "Select a course in filter to download Excel");
+        }
+
+        function buildEnrollmentRowData(item) {
+            const rawStatus = (item.EnrollmentStatus || item.Status || "REGISTERED").toString().trim().toUpperCase();
+            const isCancelled = rawStatus === "CANCELLED" || rawStatus === "CANCELED";
+            const isSpecial = isSpecialConsideration(rawStatus);
+            const normalizedStatus = isSpecial ? "SPECIAL_CONSIDERATION" : rawStatus;
+            const regNo = item.RegistrationNumber || ('REG-#' + (item.CourseEnrollmentId || item.EnrollmentId));
+            const participantName = item.ParticipantName || item.FullName || item.Name || item.Person?.FullName || item.Person?.Name || item.Person?.ParticipantName || item.person?.FullName || item.person?.Name || '-';
+            const dobVal = item.DateOfBirth || item.dateOfBirth || item.Person?.DateOfBirth || item.person?.DateOfBirth || '';
+            const explicitAge = item.Age ?? item.age ?? item.Person?.Age ?? item.person?.Age;
+            const ageYears = calculateAge(dobVal, explicitAge);
+            const ageText = ageYears !== "" ? `${ageYears} yrs` : '-';
+            const rawGender = (item.Gender || item.gender || item.Person?.Gender || item.person?.Gender || "").toString().trim().toUpperCase();
+            const genderDisplay = (rawGender === "M" || rawGender === "MALE") ? "Male"
+                : (rawGender === "F" || rawGender === "FEMALE") ? "Female"
+                : (rawGender === "O" || rawGender === "OTHER") ? "Other"
+                : (rawGender || "-");
+            const phone = item.Phone || item.PhoneNumber || item.Person?.Phone || item.Person?.PhoneNumber || item.person?.Phone || item.person?.PhoneNumber || '-';
+            const email = item.Email || item.Person?.Email || item.person?.Email || '';
+            const courseName = item.CourseName || item.Course?.CourseName || item.BatchName || '-';
+            const courseYear = item.CourseYear || item.Year || item.BatchYear || '-';
+
+            const rawCourseFee = parseFloat(item.TotalCourseFee ?? item.CourseFee ?? item.TotalFee ?? item.Course?.TotalCourseFee ?? item.CourseBatch?.Fee ?? 0) || 0;
+            const totalCourseFee = isSpecial ? 0 : rawCourseFee;
+            let totalPaid = parseFloat(item.TotalPaid ?? item.PaidAmount ?? item.Paid ?? 0) || 0;
+            if (totalPaid === 0 && Array.isArray(item.Payments) && item.Payments.length > 0) {
+                totalPaid = item.Payments.reduce((sum, p) => sum + (parseFloat(p.Amount) || 0), 0);
+            }
+            const totalDue = (isCancelled || isSpecial)
+                ? 0
+                : (item.TotalDue !== undefined && item.TotalDue !== null ? (parseFloat(item.TotalDue) || 0) : Math.max(0, totalCourseFee - totalPaid));
+
+            let computedPaymentStatus = (item.PaymentStatus || item.paymentStatus || "").toString().toUpperCase();
+            if (isCancelled) {
+                computedPaymentStatus = "CANCELLED";
+            } else if (isSpecial) {
+                computedPaymentStatus = "FREE";
+            } else if (!computedPaymentStatus || computedPaymentStatus === "PENDING") {
+                if (totalCourseFee > 0 && totalDue <= 0 && totalPaid >= totalCourseFee) {
+                    computedPaymentStatus = "COMPLETED";
+                } else if (totalPaid > 0 && totalDue > 0) {
+                    computedPaymentStatus = "PARTIAL";
+                } else {
+                    computedPaymentStatus = "PENDING";
+                }
+            } else if (totalCourseFee > 0 && totalDue <= 0 && totalPaid >= totalCourseFee) {
+                computedPaymentStatus = "COMPLETED";
+            }
+
+            return {
+                isCancelled,
+                isSpecial,
+                normalizedStatus,
+                computedPaymentStatus,
+                regNo,
+                participantName,
+                ageText,
+                genderDisplay,
+                phone,
+                email,
+                courseName,
+                courseYear,
+                totalCourseFee,
+                totalPaid,
+                totalDue
+            };
+        }
 
         loadCourseDropdowns(["#enroll_FilterCourse"], function (courseList) {
             if (action_name === "officials") {
@@ -1246,6 +1330,7 @@ $(document).ready(function () {
                     $("#enroll_FilterCourse").val("5");
                 }
             }
+            updateExportExcelButtonState();
             loadEnrollments(currentPage);
         });
         loadBatchDropdowns(["#ddl_EnrollBatch"]);
@@ -1262,8 +1347,85 @@ $(document).ready(function () {
         });
 
         $("#enroll_FilterCourse, #enroll_FilterYear, #enroll_FilterStatus, #enroll_FilterPaymentStatus, #enroll_FilterGender, #enroll_FilterFoodHabit, #enroll_FilterFormSubmitted").on("change", function () {
+            updateExportExcelButtonState();
             currentPage = 1;
             loadEnrollments(currentPage);
+        });
+
+        $("#btnExportParticipantsExcel").off("click").on("click", function () {
+            const selectedCourseId = ($("#enroll_FilterCourse").val() || "").toString().trim();
+            if (!selectedCourseId) {
+                toastr.warning("Please select a course from the filter first to download Excel.", "Course Required");
+                return;
+            }
+            if (!currentParticipantsFilteredList || currentParticipantsFilteredList.length === 0) {
+                toastr.warning("No participant records found to export for the selected filters.", "No Data");
+                return;
+            }
+
+            const selectedCourseName = ($("#enroll_FilterCourse option:selected").text() || "Course").trim();
+            const year = ($("#enroll_FilterYear").val() || "").toString().trim();
+
+            const rows = currentParticipantsFilteredList.map(item => {
+                const d = buildEnrollmentRowData(item);
+                const phoneEmail = (d.phone && d.phone !== "-")
+                    ? (d.email ? `${d.phone} / ${d.email}` : d.phone)
+                    : (d.email || "-");
+                const courseDisplay = (d.courseYear && d.courseYear !== "-")
+                    ? `${d.courseName} (${d.courseYear})`
+                    : d.courseName;
+                return {
+                    RegNo: d.regNo,
+                    ParticipantName: d.participantName,
+                    AgeGender: `${d.ageText} / ${d.genderDisplay}`,
+                    PhoneEmail: phoneEmail,
+                    Course: courseDisplay,
+                    Fee: d.totalCourseFee,
+                    Paid: d.totalPaid,
+                    Due: d.totalDue
+                };
+            });
+
+            const $btn = $(this);
+            const origHtml = $btn.html();
+            $btn.prop("disabled", true).html('<i class="fa fa-spinner fa-spin me-1"></i> Exporting...');
+
+            fetch(_BaseURL + "/CourseManagement/ExportParticipantsExcel", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    CourseName: selectedCourseName,
+                    Year: year || null,
+                    Rows: rows
+                })
+            })
+            .then(function (res) {
+                if (!res.ok) throw new Error("Failed to export Excel (Status " + res.status + ")");
+                const disp = res.headers.get("Content-Disposition") || "";
+                const match = disp.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/i);
+                const downloadName = match && match[1]
+                    ? match[1].replace(/['"]/g, "").trim()
+                    : `Participants_${selectedCourseName.replace(/[^a-zA-Z0-9]+/g, "_")}.xlsx`;
+                return res.blob().then(blob => ({ blob, downloadName }));
+            })
+            .then(function ({ blob, downloadName }) {
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = downloadName;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+                toastr.success("Participants Excel downloaded!", "Success");
+            })
+            .catch(function (err) {
+                toastr.error(err.message || "Failed to download Excel.", "Export Error");
+            })
+            .finally(function () {
+                updateExportExcelButtonState();
+                $btn.html(origHtml);
+            });
         });
 
         $("#enroll_Search").on("keypress", function (e) {
@@ -1290,6 +1452,7 @@ $(document).ready(function () {
             $("#enroll_DateFrom").val("");
             $("#enroll_DateTo").val("");
             $("#enroll_FilterFormSubmitted").val("");
+            updateExportExcelButtonState();
             currentPage = 1;
             loadEnrollments(currentPage);
         });
@@ -1298,12 +1461,28 @@ $(document).ready(function () {
             saveEnrollment();
         });
 
+        $("#ddl_EnrollStatus").on("change", function () {
+            const val = $(this).val();
+            const existingPaymentId = parseInt($("#hdn_PaymentId").val()) || 0;
+            if (isSpecialConsideration(val)) {
+                if (existingPaymentId === 0) {
+                    $("#txt_InitialPaymentAmount").val("");
+                    $(".paymentUpdatediv").find("input, select, textarea, button").prop("disabled", true);
+                }
+            } else if (existingPaymentId === 0) {
+                $(".paymentUpdatediv").find("input, select, textarea, button").prop("disabled", false);
+            }
+        });
+
         $("#txt_InitialPaymentAmount").on("input change", function () {
             const raw = $(this).val();
             const amt = raw !== null && raw !== undefined && raw !== "" 
                 ? parseFloat(raw.toString().replace(/,/g, '').trim()) || 0 
                 : 0;
             const currentStatus = ($("#ddl_EnrollStatus").val() || "").toUpperCase();
+            if (isSpecialConsideration(currentStatus)) {
+                return;
+            }
             const enrollId = parseInt($("#hdn_EnrollmentId").val()) || 0;
 
             if (amt > 0) {
@@ -1399,35 +1578,13 @@ $(document).ready(function () {
 
             if (filterStatus) {
                 filteredList = filteredList.filter(item => {
-                    const itemStatus = (item.EnrollmentStatus || item.Status || "REGISTERED").toString().trim().toUpperCase();
-                    return itemStatus === filterStatus;
+                    return buildEnrollmentRowData(item).normalizedStatus === filterStatus;
                 });
             }
 
             if (filterPaymentStatus) {
                 filteredList = filteredList.filter(item => {
-                    const isCancelled = (item.EnrollmentStatus === "CANCELLED" || item.Status === "CANCELLED");
-                    const totalCourseFee = item.TotalCourseFee ?? item.CourseFee ?? item.TotalFee ?? item.Course?.TotalCourseFee ?? item.CourseBatch?.Fee ?? 0;
-                    let totalPaid = item.TotalPaid ?? item.PaidAmount ?? item.Paid ?? 0;
-                    if ((totalPaid === 0 || totalPaid === undefined || totalPaid === null) && Array.isArray(item.Payments) && item.Payments.length > 0) {
-                        totalPaid = item.Payments.reduce((sum, p) => sum + (p.Amount || 0), 0);
-                    }
-                    const totalDue = isCancelled ? 0 : (item.TotalDue !== undefined && item.TotalDue !== null ? item.TotalDue : Math.max(0, totalCourseFee - totalPaid));
-                    let computedPaymentStatus = (item.PaymentStatus || item.paymentStatus || "").toString().toUpperCase();
-                    if (isCancelled) {
-                        computedPaymentStatus = "CANCELLED";
-                    } else if (!computedPaymentStatus || computedPaymentStatus === "PENDING") {
-                        if (totalCourseFee > 0 && totalDue <= 0 && totalPaid >= totalCourseFee) {
-                            computedPaymentStatus = "COMPLETED";
-                        } else if (totalPaid > 0 && totalDue > 0) {
-                            computedPaymentStatus = "PARTIAL";
-                        } else {
-                            computedPaymentStatus = "PENDING";
-                        }
-                    } else if (totalCourseFee > 0 && totalDue <= 0 && totalPaid >= totalCourseFee) {
-                        computedPaymentStatus = "COMPLETED";
-                    }
-                    return computedPaymentStatus === filterPaymentStatus;
+                    return buildEnrollmentRowData(item).computedPaymentStatus === filterPaymentStatus;
                 });
             }
 
@@ -1452,6 +1609,7 @@ $(document).ready(function () {
                 });
             }
 
+            currentParticipantsFilteredList = filteredList;
             const isParticipantsPage = action_name === "participants";
             if (filteredList.length === 0) {
                 $tbody.html(`<tr><td colspan="${isParticipantsPage ? 12 : 11}" class="text-center py-4 text-muted">No enrollments found.</td></tr>`);
@@ -1467,52 +1625,37 @@ $(document).ready(function () {
             let html = "";
 
             pageItems.forEach((item) => {
+                const rowData = buildEnrollmentRowData(item);
+                const isCancelled = rowData.isCancelled;
+                const isSpecial = rowData.isSpecial;
+                const participantName = rowData.participantName;
+                const ageText = rowData.ageText;
+                const genderDisplay = rowData.genderDisplay;
+                const phone = rowData.phone;
+                const email = rowData.email;
+                const courseName = rowData.courseName;
+                const courseYear = rowData.courseYear;
+
+                const totalCourseFee = rowData.totalCourseFee;
+                const totalPaid = rowData.totalPaid;
+                const totalDue = rowData.totalDue;
+                const computedPaymentStatus = rowData.computedPaymentStatus;
+
                 let statusClass = "bg-primary";
-                if (item.EnrollmentStatus === "CONFIRMED" || item.Status === "CONFIRMED") statusClass = "bg-success";
-                else if (item.EnrollmentStatus === "CANCELLED" || item.Status === "CANCELLED") statusClass = "bg-danger";
-                else if (item.EnrollmentStatus === "WAITING" || item.Status === "WAITING") statusClass = "bg-warning text-dark";
-
-                const isCancelled = item.EnrollmentStatus === "CANCELLED" || item.Status === "CANCELLED";
-
-                const participantName = item.ParticipantName || item.FullName || item.Name || item.Person?.FullName || item.Person?.Name || item.Person?.ParticipantName || item.person?.FullName || item.person?.Name || '-';
-                const dobVal = item.DateOfBirth || item.dateOfBirth || item.Person?.DateOfBirth || item.person?.DateOfBirth || '';
-                const explicitAge = item.Age ?? item.age ?? item.Person?.Age ?? item.person?.Age;
-                const ageYears = calculateAge(dobVal, explicitAge);
-                const ageText = ageYears !== "" ? `${ageYears} yrs` : '-';
-                const rawGender = (item.Gender || item.gender || item.Person?.Gender || item.person?.Gender || "").toString().trim().toUpperCase();
-                const genderDisplay = (rawGender === "M" || rawGender === "MALE") ? "Male"
-                    : (rawGender === "F" || rawGender === "FEMALE") ? "Female"
-                    : (rawGender === "O" || rawGender === "OTHER") ? "Other"
-                    : (rawGender || "-");
-                const phone = item.Phone || item.PhoneNumber || item.Person?.Phone || item.Person?.PhoneNumber || item.person?.Phone || item.person?.PhoneNumber || '-';
-                const email = item.Email || item.Person?.Email || item.person?.Email || '';
-                const courseName = item.CourseName || item.Course?.CourseName || item.BatchName || '-';
-                const courseYear = item.CourseYear || item.Year || item.BatchYear || '-';
-
-                const totalCourseFee = item.TotalCourseFee ?? item.CourseFee ?? item.TotalFee ?? item.Course?.TotalCourseFee ?? item.CourseBatch?.Fee ?? 0;
-                let totalPaid = item.TotalPaid ?? item.PaidAmount ?? item.Paid ?? 0;
-                if ((totalPaid === 0 || totalPaid === undefined || totalPaid === null) && Array.isArray(item.Payments) && item.Payments.length > 0) {
-                    totalPaid = item.Payments.reduce((sum, p) => sum + (p.Amount || 0), 0);
-                }
-                const totalDue = isCancelled ? 0 : (item.TotalDue !== undefined && item.TotalDue !== null ? item.TotalDue : Math.max(0, totalCourseFee - totalPaid));
-
-                let computedPaymentStatus = item.PaymentStatus || item.paymentStatus;
-                if (isCancelled) {
-                    computedPaymentStatus = "CANCELLED";
-                } else if (!computedPaymentStatus || computedPaymentStatus === "PENDING") {
-                    if (totalCourseFee > 0 && totalDue <= 0 && totalPaid >= totalCourseFee) {
-                        computedPaymentStatus = "COMPLETED";
-                    } else if (totalPaid > 0 && totalDue > 0) {
-                        computedPaymentStatus = "PARTIAL";
-                    } else {
-                        computedPaymentStatus = "PENDING";
-                    }
-                } else if (totalCourseFee > 0 && totalDue <= 0 && totalPaid >= totalCourseFee) {
-                    computedPaymentStatus = "COMPLETED";
+                let statusBadgeStyle = "";
+                let statusDisplayText = rowData.normalizedStatus;
+                if (rowData.normalizedStatus === "CONFIRMED") statusClass = "bg-success";
+                else if (isCancelled) statusClass = "bg-danger";
+                else if (rowData.normalizedStatus === "WAITING") statusClass = "bg-warning text-dark";
+                else if (isSpecial) {
+                    statusClass = "";
+                    statusBadgeStyle = 'background-color: #7c3aed; color: #ffffff;';
+                    statusDisplayText = "SPECIAL CONSIDERATION";
                 }
 
                 let payClass = "bg-secondary";
                 if (computedPaymentStatus === "COMPLETED") payClass = "bg-success";
+                else if (computedPaymentStatus === "FREE") payClass = "bg-info text-dark";
                 else if (computedPaymentStatus === "PARTIAL") payClass = "bg-warning text-dark";
                 else if (computedPaymentStatus === "CANCELLED") payClass = "bg-danger";
 
@@ -1531,7 +1674,7 @@ $(document).ready(function () {
                         <td class="text-end text-success font-weight-bold">${formatMoney(totalPaid)}</td>
                         <td class="text-end text-danger font-weight-bold">${formatMoney(totalDue)}</td>
                         <td class="text-center"><span class="badge ${payClass}">${computedPaymentStatus}</span></td>
-                        <td class="text-center"><span class="badge ${statusClass}">${item.EnrollmentStatus || item.Status || 'REGISTERED'}</span></td>
+                        <td class="text-center"><span class="badge ${statusClass}" style="${statusBadgeStyle}">${statusDisplayText}</span></td>
                         <td class="text-center">
                             <div class="btn-group btn-group-sm">
                                 <button type="button" class="btn btn-outline-info btnViewEnrollment" data-id="${item.CourseEnrollmentId || item.EnrollmentId}" title="View Profile">
@@ -1551,7 +1694,7 @@ $(document).ready(function () {
                                 <button type="button" class="btn btn-outline-success btnReconfirmEnrollment" data-id="${item.CourseEnrollmentId || item.EnrollmentId}" data-name="${participantName}" data-refund="${item.TotalRefund ?? 0}" data-fee="${totalCourseFee}" data-paid="${totalPaid}" title="Re-Confirm / Activate Enrollment">
                                     <i class="fa fa-check-circle"></i>
                                 </button>` : ''}
-                                ${!isCancelled && totalDue > 0 ? `
+                                ${!isCancelled && !isSpecial && totalDue > 0 ? `
                                 <button type="button" class="btn btn-outline-success btnAddPaymentModal" data-id="${item.CourseEnrollmentId || item.EnrollmentId}" data-name="${participantName}" data-fee="${totalCourseFee}" data-paid="${totalPaid}" data-due="${totalDue}" title="Add Payment">
                                     <i class="fa fa-money"></i>
                                 </button>` : ''}
@@ -1784,12 +1927,13 @@ $(document).ready(function () {
                     const regNo = e.RegistrationNumber || `REG-#${id}`;
                     const regDateFormatted = e.RegistrationDate ? formatDateDisplay(e.RegistrationDate) : formatDateDisplay(new Date().toISOString());
 
-                    const totalFee = parseFloat(e.TotalCourseFee ?? b.TotalCourseFee ?? 4000) || 4000;
+                    const isSpecialPdf = isSpecialConsideration(e);
+                    const totalFee = isSpecialPdf ? 0 : (parseFloat(e.TotalCourseFee ?? b.TotalCourseFee ?? 4000) || 4000);
                     let paidAmt = parseFloat(e.TotalPaid ?? e.PaidAmount ?? 0) || 0;
                     if (paidAmt <= 0 && payments.length > 0) {
                         paidAmt = payments.reduce((sum, py) => sum + (parseFloat(py.Amount) || 0), 0);
                     }
-                    const balanceDue = Math.max(0, totalFee - paidAmt);
+                    const balanceDue = isSpecialPdf ? 0 : Math.max(0, totalFee - paidAmt);
 
                     // Exact same calculation as ActivityInfoDetails.cshtml:
                     // reportingDate = startDate.AddDays(-1)
@@ -2251,7 +2395,8 @@ $(document).ready(function () {
                         });
 
                         $("#txt_RegistrationDate").val(e.RegistrationDate ? e.RegistrationDate.substring(0, 10) : "");
-                        $("#ddl_EnrollStatus").val((e.EnrollmentStatus || e.Status || "REGISTERED").toString().toUpperCase());
+                        const normalizedEditStatus = isSpecialConsideration(originalStatus) ? "SPECIAL_CONSIDERATION" : originalStatus;
+                        $("#ddl_EnrollStatus").val(normalizedEditStatus);
                         $("#txt_ReferencePerson").val(e.ReferencePerson || "");
                         $("#chk_FormSubmitted").prop("checked", e.FormSubmitted === true || e.FormSubmitted === "true" || e.IsFormSubmitted === true);
                         $("#txt_EnrollRemarks").val(e.Remarks || "");
@@ -2286,7 +2431,7 @@ $(document).ready(function () {
                             $("#ddl_InitialPaymentMode").val("CASH");
                             $("#txt_InitialPaymentReceiver").val("");
                             $("#txt_InitialTxnRef").val("");
-                            $(".paymentUpdatediv").find("input, select, textarea, button").prop("disabled", false);
+                            $(".paymentUpdatediv").find("input, select, textarea, button").prop("disabled", isSpecialConsideration(normalizedEditStatus));
                         }
 
                         if (action_name === "officials") {
@@ -2327,7 +2472,11 @@ $(document).ready(function () {
 
             const isEdit = enrollId > 0;
             let finalStatus = $("#ddl_EnrollStatus").val() || "REGISTERED";
-            if (initialAmount > 0) {
+            let effectiveInitialAmount = initialAmount;
+            if (isSpecialConsideration(finalStatus)) {
+                finalStatus = "SPECIAL_CONSIDERATION";
+                effectiveInitialAmount = 0;
+            } else if (effectiveInitialAmount > 0) {
                 if (!isEdit || finalStatus === "REGISTERED") {
                     finalStatus = "CONFIRMED";
                     $("#ddl_EnrollStatus").val("CONFIRMED");
@@ -2402,7 +2551,7 @@ $(document).ready(function () {
                 dto.TxnRef = txnRef;
                 dto.PaymentDate = regDate;
                 dto.PaymentRemarks = payRemarks;
-            } else if (initialAmount > 0) {
+            } else if (effectiveInitialAmount > 0) {
                 dto.PaymentAmount = initialAmount;
                 dto.Amount = initialAmount;
                 dto.InitialAmount = initialAmount;
@@ -2456,7 +2605,9 @@ $(document).ready(function () {
                             let successMsg = isEdit ? "Enrollment updated!" : (isOfficial ? "Official enrolled successfully!" : "Participant enrolled successfully!");
                             if (isEdit && originalStatus === "CANCELLED" && dto.EnrollmentStatus === "CONFIRMED") {
                                 successMsg = `Candidate ${name} re-confirmed and updated successfully!`;
-                            } else if (!isEdit && initialAmount > 0) {
+                            } else if (!isEdit && isSpecialConsideration(finalStatus)) {
+                                successMsg = `Candidate ${name} enrolled under Special Consideration (Free)!`;
+                            } else if (!isEdit && effectiveInitialAmount > 0) {
                                 successMsg = `Candidate ${name} enrolled and confirmed!`;
                             }
                             toastr.success(successMsg, "Success");
@@ -2527,6 +2678,14 @@ $(document).ready(function () {
                         `);
 
                         // Tab 2: Course
+                        const viewIsSpecial = isSpecialConsideration(e);
+                        const viewStatusRaw = (e.EnrollmentStatus || e.Status || 'REGISTERED').toString().toUpperCase().trim();
+                        const viewStatusBadge = viewIsSpecial
+                            ? '<span class="badge" style="background-color:#7c3aed; color:#fff;">SPECIAL CONSIDERATION (FREE)</span>'
+                            : `<span class="badge bg-primary">${viewStatusRaw}</span>`;
+                        const viewTotalFee = viewIsSpecial ? 0 : (e.TotalCourseFee ?? 0);
+                        const viewTotalDue = viewIsSpecial ? 0 : (e.TotalDue ?? 0);
+
                         $("#view_CourseContent").html(`
                             <div class="col-md-4"><strong>Course Name:</strong> ${e.CourseName || b.CourseName || '-'}</div>
                             <div class="col-md-4"><strong>Batch Year:</strong> ${e.CourseYear || b.CourseYear || '-'}</div>
@@ -2534,15 +2693,15 @@ $(document).ready(function () {
                             <div class="col-md-4"><strong>Registration Date:</strong> ${formatDateDisplay(e.RegistrationDate)}</div>
                             <div class="col-md-4"><strong>Reference Person:</strong> ${e.ReferencePerson || 'Direct'}</div>
                             <div class="col-md-4"><strong>Form Submitted:</strong> ${e.FormSubmitted ? '<span class="badge bg-success">Yes</span>' : '<span class="badge bg-warning text-dark">No</span>'}</div>
-                            <div class="col-md-4"><strong>Enrollment Status:</strong> <span class="badge bg-primary">${e.EnrollmentStatus || e.Status || 'REGISTERED'}</span></div>
+                            <div class="col-md-4"><strong>Enrollment Status:</strong> ${viewStatusBadge}</div>
                             <div class="col-md-12"><strong>Remarks:</strong> ${e.Remarks || 'None'}</div>
                         `);
 
                         // Tab 3: Financial
                         $("#view_FinancialContent").html(`
-                            <div class="col-md-3"><div class="border rounded p-3 text-center"><small class="text-muted d-block">Total Course Fee</small><span class="h5 font-weight-bold">${formatMoney(e.TotalCourseFee)}</span></div></div>
+                            <div class="col-md-3"><div class="border rounded p-3 text-center"><small class="text-muted d-block">Total Course Fee</small><span class="h5 font-weight-bold">${formatMoney(viewTotalFee)}</span></div></div>
                             <div class="col-md-3"><div class="border rounded p-3 text-center bg-light"><small class="text-muted d-block">Total Paid</small><span class="h5 font-weight-bold text-success">${formatMoney(e.TotalPaid)}</span></div></div>
-                            <div class="col-md-3"><div class="border rounded p-3 text-center bg-light"><small class="text-muted d-block">Total Remaining Due</small><span class="h5 font-weight-bold text-danger">${formatMoney(e.TotalDue)}</span></div></div>
+                            <div class="col-md-3"><div class="border rounded p-3 text-center bg-light"><small class="text-muted d-block">Total Remaining Due</small><span class="h5 font-weight-bold text-danger">${formatMoney(viewTotalDue)}</span></div></div>
                             <div class="col-md-3"><div class="border rounded p-3 text-center bg-light"><small class="text-muted d-block">Total Refund</small><span class="h5 font-weight-bold text-warning">${formatMoney(e.TotalRefund)}</span></div></div>
                         `);
 
@@ -4268,7 +4427,7 @@ $(document).ready(function () {
                         let calcDue = 0;
                         let calcPaid = 0;
                         segActiveList.forEach(e => {
-                            const fee = parseFloat(e.TotalCourseFee ?? e.CourseFee ?? e.TotalFee ?? 4000) || 0;
+                            const fee = isSpecialConsideration(e) ? 0 : (parseFloat(e.TotalCourseFee ?? e.CourseFee ?? e.TotalFee ?? 4000) || 0);
                             let paid = parseFloat(e.TotalPaid ?? e.PaidAmount ?? e.Paid ?? 0) || 0;
                             if (paid <= 0 && Array.isArray(e.Payments) && e.Payments.length > 0) {
                                 paid = e.Payments.reduce((s, p) => s + (parseFloat(p.Amount) || 0), 0);
@@ -4444,16 +4603,18 @@ $(document).ready(function () {
                             let regRegistered = s.RegisteredCount ?? s.registeredCount ?? s.Registered ?? s.registered ?? 0;
                             let regCompleted = s.CompletedCount ?? s.completedCount ?? s.Completed ?? s.completed ?? 0;
                             let regWaiting = s.WaitingCount ?? s.waitingCount ?? s.Waiting ?? s.waiting ?? 0;
+                            let regSpecial = s.SpecialConsiderationCount ?? s.specialConsiderationCount ?? 0;
                             let countMale = 0, countFemale = 0, countVeg = 0, countNonVeg = 0;
 
                             if (hasRawEnrollments) {
-                                let countConf = 0, countCanc = 0, countReg = 0, countComp = 0, countWait = 0;
+                                let countConf = 0, countCanc = 0, countReg = 0, countComp = 0, countWait = 0, countSpecial = 0;
                                 reportEnrollList.forEach(eItem => {
                                     const st = (eItem.EnrollmentStatus || eItem.Status || eItem.enrollmentStatus || eItem.status || 'REGISTERED').toString().toUpperCase().trim();
                                     if (st === "CONFIRMED") countConf++;
                                     else if (st === "CANCELLED" || st === "CANCELED") countCanc++;
                                     else if (st === "COMPLETED") countComp++;
                                     else if (st === "WAITING") countWait++;
+                                    else if (isSpecialConsideration(st)) countSpecial++;
                                     else countReg++;
 
                                     const g = getNormalizedReportGender(eItem);
@@ -4471,6 +4632,7 @@ $(document).ready(function () {
                                 regRegistered = countReg;
                                 regCompleted = countComp;
                                 regWaiting = countWait;
+                                regSpecial = countSpecial;
                             }
 
                             const finCollection = s.TotalCollection ?? s.totalCollection ?? s.TotalCollected ?? s.totalCollected ?? s.TotalPaid ?? s.totalPaid ?? 0;
@@ -4489,6 +4651,7 @@ $(document).ready(function () {
                             $("#rep_RegRegistered").text(regRegistered);
                             $("#rep_RegCompleted").text(regCompleted);
                             $("#rep_RegWaiting").text(regWaiting);
+                            $("#rep_RegSpecial").text(regSpecial);
                             $("#rep_RegMale").text(countMale);
                             $("#rep_RegFemale").text(countFemale);
                             $("#rep_RegVeg").text(countVeg);

@@ -155,14 +155,25 @@ namespace ProjectWeb.WEB.Controllers
         {
             if (dto != null)
             {
-                var initialPay = dto.PaymentAmount ?? dto.Amount;
-                if (initialPay > 0)
+                var st = (dto.EnrollmentStatus ?? "").Trim();
+                if (st.Equals("SPECIAL_CONSIDERATION", StringComparison.OrdinalIgnoreCase) ||
+                    st.Equals("SPECIAL CONSIDERATION", StringComparison.OrdinalIgnoreCase))
                 {
-                    dto.EnrollmentStatus = "CONFIRMED";
+                    dto.EnrollmentStatus = "SPECIAL_CONSIDERATION";
+                    dto.PaymentAmount = 0;
+                    dto.Amount = 0;
                 }
-                else if (string.IsNullOrEmpty(dto.EnrollmentStatus) || dto.EnrollmentStatus == "CONFIRMED")
+                else
                 {
-                    dto.EnrollmentStatus = "REGISTERED";
+                    var initialPay = dto.PaymentAmount ?? dto.Amount;
+                    if (initialPay > 0)
+                    {
+                        dto.EnrollmentStatus = "CONFIRMED";
+                    }
+                    else if (string.IsNullOrEmpty(dto.EnrollmentStatus) || dto.EnrollmentStatus == "CONFIRMED")
+                    {
+                        dto.EnrollmentStatus = "REGISTERED";
+                    }
                 }
             }
 
@@ -679,6 +690,35 @@ namespace ProjectWeb.WEB.Controllers
         {
             APIResponse response = await _unitOfWork.CourseManagement.GetCourseFinancialReport<APIResponse>(courseId, year, dateFrom, dateTo);
             return Content(JsonConvert.SerializeObject(response), "application/json");
+        }
+
+        [Authorize(Roles = "Developer,Administrator,2")]
+        [HttpPost]
+        public IActionResult ExportParticipantsExcel([FromBody] ParticipantExcelExportRequestDto dto)
+        {
+            try
+            {
+                if (dto == null || string.IsNullOrWhiteSpace(dto.CourseName))
+                {
+                    return BadRequest("Please select a course before exporting.");
+                }
+
+                var rows = dto.Rows ?? new List<ParticipantExcelRowDto>();
+                var service = new CourseExcelExportService();
+                byte[] fileBytes = service.GenerateParticipantsListReport(dto.CourseName, dto.Year, rows);
+
+                string safeCourse = new string(dto.CourseName.Trim().Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray()).Trim('_');
+                if (string.IsNullOrWhiteSpace(safeCourse)) safeCourse = "Course";
+                string yearPart = !string.IsNullOrWhiteSpace(dto.Year) ? $"_{dto.Year.Trim()}" : "";
+                string fileName = $"Participants_{safeCourse}{yearPart}_{DateTime.Now:yyyyMMdd}.xlsx";
+
+                return File(fileBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error generating Participants Excel report");
+                return StatusCode(500, "Error generating Excel: " + ex.Message);
+            }
         }
 
         [Authorize(Roles = "Developer,Administrator,2")]

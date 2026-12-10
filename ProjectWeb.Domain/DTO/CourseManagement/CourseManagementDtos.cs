@@ -486,4 +486,23 @@ namespace ProjectWeb.Domain.DTO.CourseManagement
         public DateTime? DateFrom { get; set; }
         public DateTime? DateTo { get; set; }
     }
+
+    public class ParticipantExcelRowDto
+    {
+        public string RegNo { get; set; } = string.Empty;
+        public string ParticipantName { get; set; } = string.Empty;
+        public string AgeGender { get; set; } = string.Empty;
+        public string PhoneEmail { get; set; } = string.Empty;
+        public string Course { get; set; } = string.Empty;
+        public decimal Fee { get; set; }
+        public decimal Paid { get; set; }
+        public decimal Due { get; set; }
+    }
+
+    public class ParticipantExcelExportRequestDto
+    {
+        public string? CourseName { get; set; }
+        public string? Year { get; set; }
+        public List<ParticipantExcelRowDto>? Rows { get; set; }
+    }
 }

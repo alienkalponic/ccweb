@@ -25,6 +25,13 @@ namespace ProjectWeb.WEB.Services
             return string.IsNullOrWhiteSpace(s) ? "" : s;
         }
 
+        private static bool IsSpecialConsideration(CourseEnrollmentDto e)
+        {
+            var st = (e.EnrollmentStatus ?? e.Status ?? "").Trim();
+            return st.Equals("SPECIAL_CONSIDERATION", StringComparison.OrdinalIgnoreCase) ||
+                   st.Equals("SPECIAL CONSIDERATION", StringComparison.OrdinalIgnoreCase);
+        }
+
         private static string GetParticipantName(CourseEnrollmentDto e)
         {
             if (!string.IsNullOrWhiteSpace(e.ParticipantName)) return e.ParticipantName;
@@ -345,8 +352,9 @@ namespace ProjectWeb.WEB.Services
                     var (enroll, courseLabel) = allTrainees[i];
                     var (amtPaid, payRec) = GetPaymentInfo(enroll, payByEnroll, payByName);
                     traineeTotal += amtPaid;
-                    decimal fee = enroll.TotalCourseFee > 0 ? enroll.TotalCourseFee : enroll.CourseFee ?? 0;
-                    decimal pending = fee > 0 ? Math.Max(0, fee - amtPaid) : enroll.TotalDue;
+                    bool isSpecial = IsSpecialConsideration(enroll);
+                    decimal fee = isSpecial ? 0 : (enroll.TotalCourseFee > 0 ? enroll.TotalCourseFee : enroll.CourseFee ?? 0);
+                    decimal pending = isSpecial ? 0 : (fee > 0 ? Math.Max(0, fee - amtPaid) : enroll.TotalDue);
 
                     ws.Cell($"B{rowNum}").Value = GetParticipantName(enroll);
                     ws.Cell($"C{rowNum}").Value = courseLabel;
@@ -357,14 +365,18 @@ namespace ProjectWeb.WEB.Services
                     }
                     else
                     {
-                        ws.Cell($"D{rowNum}").Value = "-";
+                        ws.Cell($"D{rowNum}").Value = isSpecial ? "FREE" : "-";
                     }
-                    ws.Cell($"E{rowNum}").Value = payRec;
+                    ws.Cell($"E{rowNum}").Value = isSpecial && string.IsNullOrWhiteSpace(payRec) ? "SPECIAL CONSIDERATION" : payRec;
                     if (pending > 0)
                     {
                         ws.Cell($"F{rowNum}").Value = pending;
                         ws.Cell($"F{rowNum}").Style.NumberFormat.Format = "#,##0.00";
                         ws.Cell($"G{rowNum}").Value = "PENDING";
+                    }
+                    else if (isSpecial)
+                    {
+                        ws.Cell($"G{rowNum}").Value = "FREE";
                     }
                 }
 
@@ -594,6 +606,86 @@ namespace ProjectWeb.WEB.Services
             ws.Cell($"C{inHandStart+2}").Value = "Cash In Hand with Bank"; ws.Cell($"D{inHandStart+2}").Value = bankTotal - byReceiver.GetValueOrDefault("Bank", 0); ws.Cell($"D{inHandStart+2}").Style.NumberFormat.Format = "#,##0.00";
 
             ws.Columns().AdjustToContents();
+        }
+
+        public byte[] GenerateParticipantsListReport(string courseName, string? year, List<ParticipantExcelRowDto> rows)
+        {
+            rows ??= new List<ParticipantExcelRowDto>();
+            using var workbook = new XLWorkbook();
+            var ws = workbook.Worksheets.Add("Participants");
+
+            string titleCourse = string.IsNullOrWhiteSpace(courseName) ? "Course" : courseName.Trim();
+            string titleYear = string.IsNullOrWhiteSpace(year) ? "" : $" ({year.Trim()})";
+            ws.Cell("A1").Value = $"PARTICIPANTS LIST - {titleCourse.ToUpper()}{titleYear}";
+            ws.Range("A1:I1").Merge();
+            ws.Cell("A1").Style.Font.Bold = true;
+            ws.Cell("A1").Style.Font.FontSize = 13;
+            ws.Cell("A1").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            ws.Cell("A1").Style.Fill.BackgroundColor = XLColor.FromHtml("#FCE4D6");
+
+            string[] headers = { "Reg No", "Participant Name", "Age / Gender", "Phone / Email", "Course", "Fee (₹)", "Paid (₹)", "Due (₹)", "Remarks" };
+            for (int c = 0; c < headers.Length; c++)
+            {
+                var cell = ws.Cell(3, c + 1);
+                cell.Value = headers[c];
+                ApplyHeaderStyle(cell);
+            }
+
+            int rowIdx = 4;
+            foreach (var r in rows)
+            {
+                ws.Cell(rowIdx, 1).Value = r.RegNo ?? "";
+                ws.Cell(rowIdx, 2).Value = r.ParticipantName ?? "";
+                ws.Cell(rowIdx, 3).Value = r.AgeGender ?? "";
+                ws.Cell(rowIdx, 4).Value = r.PhoneEmail ?? "";
+                ws.Cell(rowIdx, 5).Value = r.Course ?? "";
+
+                ws.Cell(rowIdx, 6).Value = r.Fee;
+                ws.Cell(rowIdx, 6).Style.NumberFormat.Format = "#,##0.00";
+
+                ws.Cell(rowIdx, 7).Value = r.Paid;
+                ws.Cell(rowIdx, 7).Style.NumberFormat.Format = "#,##0.00";
+
+                ws.Cell(rowIdx, 8).Value = r.Due;
+                ws.Cell(rowIdx, 8).Style.NumberFormat.Format = "#,##0.00";
+
+                ws.Cell(rowIdx, 9).Value = "";
+
+                ws.Range(rowIdx, 1, rowIdx, 9).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                ws.Range(rowIdx, 1, rowIdx, 9).Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+                ws.Cell(rowIdx, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                ws.Cell(rowIdx, 3).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                rowIdx++;
+            }
+
+            if (rows.Count > 0)
+            {
+                ws.Cell(rowIdx, 5).Value = "TOTAL";
+                ws.Cell(rowIdx, 5).Style.Font.Bold = true;
+                ws.Cell(rowIdx, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+
+                ws.Cell(rowIdx, 6).Value = rows.Sum(x => x.Fee);
+                ws.Cell(rowIdx, 6).Style.Font.Bold = true;
+                ws.Cell(rowIdx, 6).Style.NumberFormat.Format = "#,##0.00";
+
+                ws.Cell(rowIdx, 7).Value = rows.Sum(x => x.Paid);
+                ws.Cell(rowIdx, 7).Style.Font.Bold = true;
+                ws.Cell(rowIdx, 7).Style.NumberFormat.Format = "#,##0.00";
+
+                ws.Cell(rowIdx, 8).Value = rows.Sum(x => x.Due);
+                ws.Cell(rowIdx, 8).Style.Font.Bold = true;
+                ws.Cell(rowIdx, 8).Style.NumberFormat.Format = "#,##0.00";
+
+                ws.Range(rowIdx, 1, rowIdx, 9).Style.Fill.BackgroundColor = XLColor.FromHtml("#F2F4F8");
+                ws.Range(rowIdx, 1, rowIdx, 9).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                ws.Range(rowIdx, 1, rowIdx, 9).Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+            }
+
+            ws.Columns().AdjustToContents();
+            ws.Column(9).Width = Math.Max(ws.Column(9).Width, 25);
+            using var ms = new MemoryStream();
+            workbook.SaveAs(ms);
+            return ms.ToArray();
         }
 
         // =====================================================
