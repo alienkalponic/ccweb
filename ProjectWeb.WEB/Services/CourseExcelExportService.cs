@@ -632,8 +632,18 @@ namespace ProjectWeb.WEB.Services
             }
 
             int rowIdx = 4;
+            int cancelledCount = 0;
+            int activeCount = 0;
+
             foreach (var r in rows)
             {
+                string normalizedStatus = (r.Status ?? "").Trim().ToUpperInvariant().Replace(" ", "_");
+                bool isCancelled = r.IsCancelled || normalizedStatus == "CANCELLED";
+                bool isSpecial = !isCancelled && normalizedStatus == "SPECIAL_CONSIDERATION";
+
+                if (isCancelled) cancelledCount++;
+                else activeCount++;
+
                 ws.Cell(rowIdx, 1).Value = r.RegNo ?? "";
                 ws.Cell(rowIdx, 2).Value = r.ParticipantName ?? "";
                 ws.Cell(rowIdx, 3).Value = r.AgeGender ?? "";
@@ -649,17 +659,42 @@ namespace ProjectWeb.WEB.Services
                 ws.Cell(rowIdx, 8).Value = r.Due;
                 ws.Cell(rowIdx, 8).Style.NumberFormat.Format = "#,##0.00";
 
-                ws.Cell(rowIdx, 9).Value = "";
+                ws.Cell(rowIdx, 9).Value = isCancelled
+                    ? "CANCELLED"
+                    : (isSpecial ? "SPECIAL CONSIDERATION (FREE)" : "");
 
-                ws.Range(rowIdx, 1, rowIdx, 9).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
-                ws.Range(rowIdx, 1, rowIdx, 9).Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+                var rowRange = ws.Range(rowIdx, 1, rowIdx, 9);
+                rowRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                rowRange.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
                 ws.Cell(rowIdx, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
                 ws.Cell(rowIdx, 3).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+                if (isCancelled)
+                {
+                    rowRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#FEE2E2");
+                    rowRange.Style.Font.FontColor = XLColor.FromHtml("#991B1B");
+                    ws.Cell(rowIdx, 2).Style.Font.Bold = true;
+                    ws.Cell(rowIdx, 9).Style.Font.Bold = true;
+                    ws.Cell(rowIdx, 9).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                }
+                else if (isSpecial)
+                {
+                    rowRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#F3E8FF");
+                    rowRange.Style.Font.FontColor = XLColor.FromHtml("#6D28D9");
+                    ws.Cell(rowIdx, 9).Style.Font.Bold = true;
+                    ws.Cell(rowIdx, 9).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                }
+
                 rowIdx++;
             }
 
             if (rows.Count > 0)
             {
+                ws.Range(rowIdx, 1, rowIdx, 4).Merge();
+                ws.Cell(rowIdx, 1).Value = $"Total: {rows.Count}  |  Active: {activeCount}  |  Cancelled: {cancelledCount}";
+                ws.Cell(rowIdx, 1).Style.Font.Bold = true;
+                ws.Cell(rowIdx, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+
                 ws.Cell(rowIdx, 5).Value = "TOTAL";
                 ws.Cell(rowIdx, 5).Style.Font.Bold = true;
                 ws.Cell(rowIdx, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;

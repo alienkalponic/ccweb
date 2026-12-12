@@ -122,6 +122,84 @@ $(document).ready(function () {
         return true;
     }
 
+    function isParticipantCancelled(e) {
+        if (!e) return false;
+        const st = (e.EnrollmentStatus || e.Status || e.enrollmentStatus || e.status || '').toString().toUpperCase().trim();
+        return st === "CANCELLED" || st === "CANCELED";
+    }
+
+    function buildSegmentRowsHtml(regularSegs, enrollList, hasEnrollData, emptyMsg) {
+        const list = Array.isArray(regularSegs) ? regularSegs : [];
+        if (list.length === 0) {
+            return `<tr><td colspan="9" class="text-center py-4 text-muted">${emptyMsg}</td></tr>`;
+        }
+
+        const activeParticipants = (enrollList || []).filter(isParticipantActive);
+        const cancelledParticipants = (enrollList || []).filter(isParticipantCancelled);
+        const useEnrollCounts = hasEnrollData || (Array.isArray(enrollList) && enrollList.length > 0);
+        let html = '';
+
+        list.forEach(seg => {
+            const cName = seg.CourseName || seg.courseName || seg.Name || seg.name || 'Segment';
+            const cId = seg.CourseId || seg.courseId || 0;
+
+            let pCount = seg.ParticipantCount ?? seg.participantCount ?? seg.TotalParticipants ?? seg.totalParticipants ?? 0;
+            let cancelCount = seg.CancelledCount ?? seg.cancelledCount ?? 0;
+            let collected = seg.TotalCollected ?? seg.totalCollected ?? seg.TotalCollection ?? seg.totalCollection ?? seg.TotalPaid ?? seg.totalPaid ?? 0;
+            const expectedIncome = seg.ExpectedIncome ?? seg.expectedIncome ?? seg.TotalFee ?? seg.totalFee ?? seg.TotalCourseFee ?? seg.totalCourseFee ?? 0;
+            let due = seg.TotalDue ?? seg.totalDue ?? 0;
+            if (expectedIncome > 0) {
+                due = Math.max(0, expectedIncome - collected);
+            }
+
+            if (useEnrollCounts) {
+                const segActiveList = activeParticipants.filter(e => isParticipantMatchSegment(e, cId, cName));
+                const segCancelledList = cancelledParticipants.filter(e => isParticipantMatchSegment(e, cId, cName));
+                pCount = segActiveList.length;
+                cancelCount = segCancelledList.length;
+
+                let calcDue = 0;
+                let calcPaid = 0;
+                segActiveList.forEach(e => {
+                    const fee = isSpecialConsideration(e) ? 0 : (parseFloat(e.TotalCourseFee ?? e.CourseFee ?? e.TotalFee ?? 4000) || 0);
+                    let paid = parseFloat(e.TotalPaid ?? e.PaidAmount ?? e.Paid ?? 0) || 0;
+                    if (paid <= 0 && Array.isArray(e.Payments) && e.Payments.length > 0) {
+                        paid = e.Payments.reduce((s, p) => s + (parseFloat(p.Amount) || 0), 0);
+                    }
+                    calcPaid += paid;
+                    calcDue += Math.max(0, fee - paid);
+                });
+                due = calcDue;
+                if (!collected || collected <= 0) {
+                    collected = calcPaid;
+                }
+            }
+
+            const refund = seg.TotalRefund ?? seg.totalRefund ?? 0;
+            const expense = seg.TotalExpense ?? seg.totalExpense ?? 0;
+            const officialPaid = seg.TotalOfficialPaid ?? seg.totalOfficialPaid ?? seg.OfficialPaid ?? 0;
+            let netInc = seg.NetIncome ?? seg.netIncome ?? seg.NetCollection ?? seg.netCollection ?? seg.NetCourseIncome ?? seg.netCourseIncome;
+            if (netInc === undefined || netInc === null || isNaN(netInc)) {
+                netInc = collected - refund - expense - officialPaid;
+            }
+
+            html += `
+                <tr>
+                    <td class="font-weight-bold text-primary">${cName}</td>
+                    <td class="text-center font-weight-bold">${pCount}</td>
+                    <td class="text-center font-weight-bold ${cancelCount > 0 ? 'text-danger' : 'text-muted'}">${cancelCount}</td>
+                    <td class="text-end text-success font-weight-bold">${formatMoney(collected)}</td>
+                    <td class="text-end text-warning">${formatMoney(due)}</td>
+                    <td class="text-end text-danger">${formatMoney(refund)}</td>
+                    <td class="text-end text-secondary">${formatMoney(expense)}</td>
+                    <td class="text-end text-info">${formatMoney(officialPaid)}</td>
+                    <td class="text-end font-weight-bold ${netInc >= 0 ? 'text-success' : 'text-danger'}">${formatMoney(netInc)}</td>
+                </tr>
+            `;
+        });
+        return html;
+    }
+
     function isSpecialConsideration(itemOrStatus) {
         const st = (typeof itemOrStatus === "string"
             ? itemOrStatus
@@ -733,58 +811,7 @@ $(document).ready(function () {
                                 return !cName.toUpperCase().includes('OFFICIAL') && !cName.toUpperCase().includes('OFFICAL');
                             });
 
-                            let html = "";
-                            if (regularList.length === 0) {
-                                html = `<tr><td colspan="8" class="text-center py-4 text-muted">No segment data recorded yet.</td></tr>`;
-                            } else {
-                                regularList.forEach(item => {
-                                    const cName = item.CourseName || item.courseName || item.Name || item.name || 'General';
-                                    const cId = item.CourseId || item.courseId || 0;
-
-                                    let pCount = item.ParticipantCount ?? item.participantCount ?? 0;
-                                    let collected = item.TotalCollected ?? item.totalCollected ?? item.TotalPaid ?? 0;
-                                    let due = item.TotalDue ?? 0;
-
-                                    if (enrollList.length > 0) {
-                                        const segActiveList = activeParticipants.filter(e => isParticipantMatchSegment(e, cId, cName));
-                                        pCount = segActiveList.length;
-
-                                        let calcDue = 0;
-                                        let calcPaid = 0;
-                                        segActiveList.forEach(e => {
-                                            const fee = isSpecialConsideration(e) ? 0 : (parseFloat(e.TotalCourseFee ?? e.CourseFee ?? e.TotalFee ?? 4000) || 0);
-                                            let paid = parseFloat(e.TotalPaid ?? e.PaidAmount ?? e.Paid ?? 0) || 0;
-                                            if (paid <= 0 && Array.isArray(e.Payments) && e.Payments.length > 0) {
-                                                paid = e.Payments.reduce((s, p) => s + (parseFloat(p.Amount) || 0), 0);
-                                            }
-                                            calcPaid += paid;
-                                            calcDue += Math.max(0, fee - paid);
-                                        });
-                                        due = calcDue;
-                                        if (!collected || collected <= 0) {
-                                            collected = calcPaid;
-                                        }
-                                    }
-
-                                    const refund = item.TotalRefund ?? item.totalRefund ?? 0;
-                                    const expense = item.TotalExpense ?? item.totalExpense ?? 0;
-                                    const officialPaid = item.TotalOfficialPaid ?? item.totalOfficialPaid ?? 0;
-                                    let netInc = item.NetIncome ?? item.netIncome ?? (collected - refund - expense - officialPaid);
-
-                                    html += `
-                                        <tr>
-                                            <td class="font-weight-bold text-primary">${cName}</td>
-                                            <td class="text-center font-weight-bold">${pCount}</td>
-                                            <td class="text-end text-success font-weight-bold">${formatMoney(collected)}</td>
-                                            <td class="text-end text-warning">${formatMoney(due)}</td>
-                                            <td class="text-end text-danger">${formatMoney(refund)}</td>
-                                            <td class="text-end text-secondary">${formatMoney(expense)}</td>
-                                            <td class="text-end text-info">${formatMoney(officialPaid)}</td>
-                                            <td class="text-end font-weight-bold ${netInc >= 0 ? 'text-success' : 'text-danger'}">${formatMoney(netInc)}</td>
-                                        </tr>
-                                    `;
-                                });
-                            }
+                            const html = buildSegmentRowsHtml(regularList, enrollList, enrollList.length > 0, "No segment data recorded yet.");
                             $("#dash_SegmentTable tbody").html(html);
                         }
                     });
@@ -1382,7 +1409,9 @@ $(document).ready(function () {
                     Course: courseDisplay,
                     Fee: d.totalCourseFee,
                     Paid: d.totalPaid,
-                    Due: d.totalDue
+                    Due: d.totalDue,
+                    IsCancelled: d.isCancelled,
+                    Status: d.normalizedStatus
                 };
             });
 
@@ -4405,63 +4434,7 @@ $(document).ready(function () {
 
         function renderSegmentTable(segments, enrollList, hasEnrollData) {
             const regularSegs = (segments || []).filter(s => !isOfficialSegment(s.CourseName || s.courseName || s.Name || s.name || ''));
-            const activeParticipants = (enrollList || []).filter(isParticipantActive);
-            const useEnrollCounts = hasEnrollData || (Array.isArray(enrollList) && enrollList.length > 0);
-
-            let segHtml = '';
-            if (regularSegs.length === 0) {
-                segHtml = '<tr><td colspan="8" class="text-center py-4 text-muted">No segment summary available.</td></tr>';
-            } else {
-                regularSegs.forEach(seg => {
-                    const cName = seg.CourseName || seg.courseName || seg.Name || seg.name || 'Segment';
-                    const cId = seg.CourseId || seg.courseId || 0;
-
-                    let pCount = seg.ParticipantCount ?? seg.participantCount ?? seg.TotalParticipants ?? seg.totalParticipants ?? 0;
-                    let collected = seg.TotalCollected ?? seg.totalCollected ?? seg.TotalCollection ?? seg.totalCollection ?? seg.TotalPaid ?? seg.totalPaid ?? 0;
-                    let due = buildSegmentDue(seg);
-
-                    if (useEnrollCounts) {
-                        const segActiveList = activeParticipants.filter(e => isParticipantMatchSegment(e, cId, cName));
-                        pCount = segActiveList.length;
-
-                        let calcDue = 0;
-                        let calcPaid = 0;
-                        segActiveList.forEach(e => {
-                            const fee = isSpecialConsideration(e) ? 0 : (parseFloat(e.TotalCourseFee ?? e.CourseFee ?? e.TotalFee ?? 4000) || 0);
-                            let paid = parseFloat(e.TotalPaid ?? e.PaidAmount ?? e.Paid ?? 0) || 0;
-                            if (paid <= 0 && Array.isArray(e.Payments) && e.Payments.length > 0) {
-                                paid = e.Payments.reduce((s, p) => s + (parseFloat(p.Amount) || 0), 0);
-                            }
-                            calcPaid += paid;
-                            calcDue += Math.max(0, fee - paid);
-                        });
-                        due = calcDue;
-                        if (!collected || collected <= 0) {
-                            collected = calcPaid;
-                        }
-                    }
-
-                    const refund = seg.TotalRefund ?? seg.totalRefund ?? 0;
-                    const expense = seg.TotalExpense ?? seg.totalExpense ?? 0;
-                    const officialPaid = seg.TotalOfficialPaid ?? seg.totalOfficialPaid ?? seg.OfficialPaid ?? 0;
-                    let netInc = seg.NetIncome ?? seg.netIncome ?? seg.NetCollection ?? seg.netCollection ?? seg.NetCourseIncome ?? seg.netCourseIncome;
-                    if (netInc === undefined || netInc === null || isNaN(netInc)) {
-                        netInc = collected - refund - expense - officialPaid;
-                    }
-                    segHtml += `
-                        <tr>
-                            <td class="font-weight-bold text-primary">${cName}</td>
-                            <td class="text-center font-weight-bold">${pCount}</td>
-                            <td class="text-end text-success font-weight-bold">${formatMoney(collected)}</td>
-                            <td class="text-end text-warning">${formatMoney(due)}</td>
-                            <td class="text-end text-danger">${formatMoney(refund)}</td>
-                            <td class="text-end text-secondary">${formatMoney(expense)}</td>
-                            <td class="text-end text-info">${formatMoney(officialPaid)}</td>
-                            <td class="text-end font-weight-bold ${netInc >= 0 ? 'text-success' : 'text-danger'}">${formatMoney(netInc)}</td>
-                        </tr>
-                    `;
-                });
-            }
+            const segHtml = buildSegmentRowsHtml(regularSegs, enrollList, hasEnrollData, "No segment summary available.");
             $("#rep_SegmentTable tbody").html(segHtml);
         }
 

@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "Course Management Dashboard";
     Layout = "~/Views/Shared/Admin_Layout.cshtml";
 }
@@ -272,6 +272,7 @@
                             <tr>
                                 <th>Course Segment</th>
                                 <th style="text-align: center;">Participants</th>
+                                <th style="text-align: center;">Cancelled</th>
                                 <th style="text-align: right;">Collected (₹)</th>
                                 <th style="text-align: right;">Due (₹)</th>
                                 <th style="text-align: right;">Refund (₹)</th>
@@ -282,7 +283,7 @@
                         </thead>
                         <tbody>
                             <tr>
-                                <td colspan="8" class="text-center py-4 text-muted"><i class="fa fa-spinner fa-spin me-2"></i> Loading segment summary...</td>
+                                <td colspan="9" class="text-center py-4 text-muted"><i class="fa fa-spinner fa-spin me-2"></i> Loading segment summary...</td>
                             </tr>
                         </tbody>
                     </table>

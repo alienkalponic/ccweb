@@ -497,6 +497,8 @@ namespace ProjectWeb.Domain.DTO.CourseManagement
         public decimal Fee { get; set; }
         public decimal Paid { get; set; }
         public decimal Due { get; set; }
+        public bool IsCancelled { get; set; }
+        public string Status { get; set; } = string.Empty;
     }
 
     public class ParticipantExcelExportRequestDto
