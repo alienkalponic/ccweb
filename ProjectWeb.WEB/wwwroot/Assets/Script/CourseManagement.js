@@ -128,7 +128,65 @@ $(document).ready(function () {
         return st === "CANCELLED" || st === "CANCELED";
     }
 
-    function buildSegmentRowsHtml(regularSegs, enrollList, hasEnrollData, emptyMsg) {
+    // Helper: Course Expense Filtering & Segment Attribution
+    function filterExpensesByCriteria(expenses, courseId, courseName, year, dateFrom, dateTo) {
+        const list = Array.isArray(expenses) ? expenses : [];
+        return list.filter(exp => {
+            if (year) {
+                let expYear = parseInt(exp.CourseYear || exp.Year || exp.BatchYear || 0, 10);
+                if (!expYear && exp.ExpenseDate) {
+                    expYear = parseInt(String(exp.ExpenseDate).substring(0, 4), 10) || 0;
+                }
+                if (expYear > 0 && expYear !== parseInt(year, 10)) return false;
+            }
+            const expDateStr = exp.ExpenseDate ? String(exp.ExpenseDate).substring(0, 10) : "";
+            if (dateFrom && expDateStr && expDateStr < dateFrom) return false;
+            if (dateTo && expDateStr && expDateStr > dateTo) return false;
+            if (courseId) {
+                const expCId = parseInt(exp.CourseId || exp.Course?.CourseId || exp.CourseBatch?.CourseId || 0, 10);
+                if (expCId > 0) {
+                    if (expCId !== parseInt(courseId, 10)) return false;
+                } else if (courseName) {
+                    const targetUpper = courseName.toString().toUpperCase().trim();
+                    const expNameUpper = (exp.CourseName || exp.Course?.CourseName || "").toString().toUpperCase().trim();
+                    const targetOff = targetUpper.includes("OFFICIAL") || targetUpper.includes("OFFICAL");
+                    const expOff = expNameUpper.includes("OFFICIAL") || expNameUpper.includes("OFFICAL");
+                    if (targetOff || expOff) {
+                        if (!(targetOff && expOff)) return false;
+                    } else if (!expNameUpper || (!expNameUpper.includes(targetUpper) && !targetUpper.includes(expNameUpper))) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        });
+    }
+
+    function isExpenseMatchCourse(exp, cId, cName) {
+        if (!exp) return false;
+        const expCId = parseInt(exp.CourseId || exp.Course?.CourseId || exp.CourseBatch?.CourseId || 0, 10);
+        if (cId > 0 && expCId > 0) {
+            return expCId === parseInt(cId, 10);
+        }
+        const expName = (exp.CourseName || exp.Course?.CourseName || exp.BatchName || "").toString().toUpperCase().trim();
+        const targetName = (cName || "").toString().toUpperCase().trim();
+        if (!expName || !targetName) return false;
+        const expOff = expName.includes("OFFICIAL") || expName.includes("OFFICAL");
+        const targetOff = targetName.includes("OFFICIAL") || targetName.includes("OFFICAL");
+        if (expOff || targetOff) return expOff && targetOff;
+        return expName.includes(targetName) || targetName.includes(expName);
+    }
+
+    function sumExpenseForCourse(expenseList, cId, cName) {
+        if (!Array.isArray(expenseList) || expenseList.length === 0) return 0;
+        return expenseList.reduce((sum, exp) => {
+            const amt = parseFloat(exp.Amount ?? exp.amount ?? 0) || 0;
+            if (amt <= 0) return sum;
+            return isExpenseMatchCourse(exp, cId, cName) ? (sum + amt) : sum;
+        }, 0);
+    }
+
+    function buildSegmentRowsHtml(regularSegs, enrollList, hasEnrollData, emptyMsg, expenseList, useFilteredEnrollTotals) {
         const list = Array.isArray(regularSegs) ? regularSegs : [];
         if (list.length === 0) {
             return `<tr><td colspan="9" class="text-center py-4 text-muted">${emptyMsg}</td></tr>`;
@@ -137,6 +195,7 @@ $(document).ready(function () {
         const activeParticipants = (enrollList || []).filter(isParticipantActive);
         const cancelledParticipants = (enrollList || []).filter(isParticipantCancelled);
         const useEnrollCounts = hasEnrollData || (Array.isArray(enrollList) && enrollList.length > 0);
+        const hasExpenseOverride = Array.isArray(expenseList);
         let html = '';
 
         list.forEach(seg => {
@@ -152,6 +211,8 @@ $(document).ready(function () {
                 due = Math.max(0, expectedIncome - collected);
             }
 
+            let refund = seg.TotalRefund ?? seg.totalRefund ?? 0;
+
             if (useEnrollCounts) {
                 const segActiveList = activeParticipants.filter(e => isParticipantMatchSegment(e, cId, cName));
                 const segCancelledList = cancelledParticipants.filter(e => isParticipantMatchSegment(e, cId, cName));
@@ -160,6 +221,9 @@ $(document).ready(function () {
 
                 let calcDue = 0;
                 let calcPaid = 0;
+                let calcCancelledPaid = 0;
+                let calcCancelledRefund = 0;
+
                 segActiveList.forEach(e => {
                     const fee = isSpecialConsideration(e) ? 0 : (parseFloat(e.TotalCourseFee ?? e.CourseFee ?? e.TotalFee ?? 4000) || 0);
                     let paid = parseFloat(e.TotalPaid ?? e.PaidAmount ?? e.Paid ?? 0) || 0;
@@ -169,16 +233,36 @@ $(document).ready(function () {
                     calcPaid += paid;
                     calcDue += Math.max(0, fee - paid);
                 });
+
+                segCancelledList.forEach(e => {
+                    let paid = parseFloat(e.TotalPaid ?? e.PaidAmount ?? e.Paid ?? 0) || 0;
+                    if (paid <= 0 && Array.isArray(e.Payments) && e.Payments.length > 0) {
+                        paid = e.Payments.reduce((s, p) => s + (parseFloat(p.Amount) || 0), 0);
+                    }
+                    calcCancelledPaid += paid;
+                    const explicitRef = parseFloat(e.TotalRefund ?? e.totalRefund ?? e.RefundAmount ?? 0) || 0;
+                    if (explicitRef > 0) {
+                        calcCancelledRefund += explicitRef;
+                    } else if (paid > 0) {
+                        const retention = e.CancellationRetentionAmount ?? e.CourseBatch?.CancellationRetentionAmount ?? 2000;
+                        calcCancelledRefund += calculateRetentionAndRefund(paid, retention).refundAmount;
+                    }
+                });
+
                 due = calcDue;
-                if (!collected || collected <= 0) {
-                    collected = calcPaid;
+                if (useFilteredEnrollTotals || !collected || collected <= 0) {
+                    collected = calcPaid + calcCancelledPaid;
+                }
+                if (useFilteredEnrollTotals) {
+                    refund = calcCancelledRefund;
                 }
             }
 
-            const refund = seg.TotalRefund ?? seg.totalRefund ?? 0;
-            const expense = seg.TotalExpense ?? seg.totalExpense ?? 0;
+            const expense = hasExpenseOverride ? sumExpenseForCourse(expenseList, cId, cName) : (seg.TotalExpense ?? seg.totalExpense ?? 0);
             const officialPaid = seg.TotalOfficialPaid ?? seg.totalOfficialPaid ?? seg.OfficialPaid ?? 0;
-            let netInc = seg.NetIncome ?? seg.netIncome ?? seg.NetCollection ?? seg.netCollection ?? seg.NetCourseIncome ?? seg.netCourseIncome;
+            let netInc = (hasExpenseOverride || useFilteredEnrollTotals)
+                ? (collected - refund - expense - officialPaid)
+                : (seg.NetIncome ?? seg.netIncome ?? seg.NetCollection ?? seg.netCollection ?? seg.NetCourseIncome ?? seg.netCourseIncome);
             if (netInc === undefined || netInc === null || isNaN(netInc)) {
                 netInc = collected - refund - expense - officialPaid;
             }
@@ -221,7 +305,7 @@ $(document).ready(function () {
     }
 
     // Helper: Group & Render Course Officials Table
-    function renderOfficialsTable(res, tbodySelector, sectionSelector) {
+    function renderOfficialsTable(res, tbodySelector, sectionSelector, expenseList) {
         const officials = extractList(res);
         if (!officials || officials.length === 0) {
             if (sectionSelector) $(sectionSelector).hide();
@@ -231,11 +315,13 @@ $(document).ready(function () {
         const groups = {};
         officials.forEach(item => {
             const cName = (item.CourseName || item.courseName || item.Name || item.name || item.Course?.CourseName || 'Course Official').toString().trim();
+            const cId = parseInt(item.CourseId || item.Course?.CourseId || item.CourseBatch?.CourseId || 5, 10) || 5;
             const st = (item.EnrollmentStatus || item.Status || item.enrollmentStatus || item.status || '').toString().toUpperCase().trim();
             const isCancelled = st === "CANCELLED" || st === "CANCELED";
 
             if (!groups[cName]) {
                 groups[cName] = {
+                    courseId: cId,
                     courseName: cName,
                     officialsCount: 0,
                     totalCollected: 0,
@@ -246,19 +332,19 @@ $(document).ready(function () {
                 };
             }
 
-            const fee = item.TotalCourseFee ?? item.CourseFee ?? item.TotalFee ?? item.CourseBatch?.Fee ?? 0;
-            let paid = item.TotalPaid ?? item.PaidAmount ?? item.Paid ?? item.TotalCollected ?? item.totalCollected ?? 0;
-            if ((paid === 0 || paid === undefined || paid === null) && Array.isArray(item.Payments) && item.Payments.length > 0) {
-                paid = item.Payments.reduce((s, p) => s + (p.Amount || 0), 0);
+            const fee = isSpecialConsideration(st) ? 0 : (parseFloat(item.TotalCourseFee ?? item.CourseFee ?? item.TotalFee ?? item.CourseBatch?.Fee ?? 0) || 0);
+            let paid = parseFloat(item.TotalPaid ?? item.PaidAmount ?? item.Paid ?? item.TotalCollected ?? item.totalCollected ?? 0) || 0;
+            if (paid <= 0 && Array.isArray(item.Payments) && item.Payments.length > 0) {
+                paid = item.Payments.reduce((s, p) => s + (parseFloat(p.Amount) || 0), 0);
             }
 
-            const refund = item.TotalRefund ?? item.totalRefund ?? item.RefundAmount ?? 0;
-            const expense = item.TotalExpense ?? item.totalExpense ?? 0;
-            const officialPaid = item.TotalOfficialPaid ?? item.totalOfficialPaid ?? item.OfficialPaid ?? 0;
+            const refund = parseFloat(item.TotalRefund ?? item.totalRefund ?? item.RefundAmount ?? 0) || 0;
+            const expense = parseFloat(item.TotalExpense ?? item.totalExpense ?? 0) || 0;
+            const officialPaid = parseFloat(item.TotalOfficialPaid ?? item.totalOfficialPaid ?? item.OfficialPaid ?? 0) || 0;
 
+            groups[cName].totalCollected += paid;
             if (!isCancelled) {
                 groups[cName].officialsCount += 1;
-                groups[cName].totalCollected += paid;
                 groups[cName].totalDue += Math.max(0, fee - paid);
             } else {
                 groups[cName].totalRefund += refund;
@@ -274,9 +360,13 @@ $(document).ready(function () {
             return;
         }
 
+        const hasExpenseOverride = Array.isArray(expenseList);
         let html = '';
         keys.forEach(k => {
             const g = groups[k];
+            if (hasExpenseOverride) {
+                g.totalExpense = sumExpenseForCourse(expenseList, g.courseId, g.courseName);
+            }
             const netInc = g.totalCollected - g.totalRefund - g.totalExpense - g.totalOfficialPaid;
             html += `
                 <tr>
@@ -451,6 +541,58 @@ $(document).ready(function () {
         if (res.StatusCode !== undefined) return res.StatusCode === 200 || res.StatusCode === "OK";
         if (res.Response !== undefined && res.Response !== null) return true;
         return true;
+    }
+
+    // Helper: Fetch all pages automatically when backend SP caps pageSize (e.g. 100)
+    function fetchAllPaginated(url, onSuccess, onError) {
+        function replaceOrAppendParam(u, key, val) {
+            const re = new RegExp(`([?&])${key}=[^&]*`, "i");
+            if (re.test(u)) return u.replace(re, `$1${key}=${encodeURIComponent(val)}`);
+            return u + (u.includes("?") ? "&" : "?") + `${key}=${encodeURIComponent(val)}`;
+        }
+
+        const firstUrl = replaceOrAppendParam(url, "pageNumber", 1);
+        $.ajax({
+            url: firstUrl,
+            type: "GET",
+            dataType: "json",
+            success: function (firstRes) {
+                let allItems = extractList(firstRes) || [];
+                const totalItems = parseInt(firstRes?.TotalItem ?? firstRes?.totalItem ?? firstRes?.totalitems ?? 0, 10) || 0;
+                const itemsPerPage = parseInt(firstRes?.ItemsPerPage ?? firstRes?.itemsPerPage ?? firstRes?.itemsperpage ?? allItems.length, 10) || allItems.length;
+                const totalPagesApi = parseInt(firstRes?.TotalPageCount ?? firstRes?.totalPageCount ?? firstRes?.totalpagecount ?? 1, 10) || 1;
+                const pagesNeeded = (allItems.length > 0 && itemsPerPage > 0)
+                    ? Math.max(totalPagesApi, totalItems > allItems.length ? Math.ceil(totalItems / itemsPerPage) : 1)
+                    : 1;
+
+                if (pagesNeeded <= 1) {
+                    onSuccess(allItems, firstRes);
+                    return;
+                }
+
+                const pageReqs = [];
+                for (let p = 2; p <= pagesNeeded; p++) {
+                    let nextUrl = replaceOrAppendParam(url, "pageNumber", p);
+                    nextUrl = replaceOrAppendParam(nextUrl, "pageSize", itemsPerPage);
+                    pageReqs.push($.ajax({ url: nextUrl, type: "GET", dataType: "json" }));
+                }
+
+                $.when.apply($, pageReqs).done(function () {
+                    const args = pageReqs.length === 1 ? [arguments] : Array.prototype.slice.call(arguments);
+                    args.forEach(arg => {
+                        const pageRes = arg[0];
+                        const pageList = extractList(pageRes) || [];
+                        allItems = allItems.concat(pageList);
+                    });
+                    onSuccess(allItems, firstRes);
+                }).fail(function () {
+                    onSuccess(allItems, firstRes);
+                });
+            },
+            error: function (xhr, status, err) {
+                if (typeof onError === "function") onError(xhr, status, err);
+            }
+        });
     }
 
     // Helper: Populate Course Dropdowns
@@ -744,14 +886,22 @@ $(document).ready(function () {
         function loadDashboardData() {
             showLoader();
 
-            $.ajax({
-                url: _BaseURL + "/CourseManagement/GetAllEnrollment?pageSize=5000",
-                type: "GET",
-                dataType: "json",
-                success: function (enrollRes) {
-                    const enrollList = extractList(enrollRes);
-                    const activeParticipants = enrollList.filter(isParticipantActive);
+            fetchAllPaginated(_BaseURL + "/CourseManagement/GetAllEnrollment?pageNumber=1&pageSize=10000", function (enrollList) {
+                const activeParticipants = enrollList.filter(isParticipantActive);
 
+                $.ajax({
+                    url: _BaseURL + "/CourseManagement/GetAllCourseExpense?pageNumber=1&pageSize=10000",
+                    type: "GET",
+                    dataType: "json",
+                    success: function (expRes) {
+                        renderDashboardWithData(extractList(expRes) || []);
+                    },
+                    error: function () {
+                        renderDashboardWithData([]);
+                    }
+                });
+
+                function renderDashboardWithData(expenseList) {
                     // 1. Dashboard summary counters
                     $.ajax({
                         url: _BaseURL + "/CourseManagement/GetCourseDashboard",
@@ -811,24 +961,19 @@ $(document).ready(function () {
                                 return !cName.toUpperCase().includes('OFFICIAL') && !cName.toUpperCase().includes('OFFICAL');
                             });
 
-                            const html = buildSegmentRowsHtml(regularList, enrollList, enrollList.length > 0, "No segment data recorded yet.");
+                            const html = buildSegmentRowsHtml(regularList, enrollList, enrollList.length > 0, "No segment data recorded yet.", expenseList, false);
                             $("#dash_SegmentTable tbody").html(html);
                         }
                     });
-                },
-                error: handleAjaxError
-            });
 
-            // Load Officials from CourseOfficial table
-            $.ajax({
-                url: _BaseURL + "/CourseManagement/GetAllCourseOfficial?pageSize=10000",
-                type: "GET",
-                dataType: "json",
-                success: function (res) {
-                    renderOfficialsTable(res, "#dash_OfficialsTable tbody", "#dash_OfficialsSection");
-                },
-                error: function () { $("#dash_OfficialsSection").hide(); }
-            });
+                    // 3. Load Officials from CourseOfficial table
+                    fetchAllPaginated(_BaseURL + "/CourseManagement/GetAllCourseOfficial?pageNumber=1&pageSize=10000", function (offList) {
+                        renderOfficialsTable(offList, "#dash_OfficialsTable tbody", "#dash_OfficialsSection", expenseList);
+                    }, function () {
+                        $("#dash_OfficialsSection").hide();
+                    });
+                }
+            }, handleAjaxError);
         }
     }
 
@@ -1291,6 +1436,17 @@ $(document).ready(function () {
             const dobVal = item.DateOfBirth || item.dateOfBirth || item.Person?.DateOfBirth || item.person?.DateOfBirth || '';
             const explicitAge = item.Age ?? item.age ?? item.Person?.Age ?? item.person?.Age;
             const ageYears = calculateAge(dobVal, explicitAge);
+            const ageSortVal = (ageYears !== "" && !isNaN(Number(ageYears))) ? Number(ageYears) : Number.MAX_SAFE_INTEGER;
+            let dobTime = null;
+            if (dobVal) {
+                const rawDob = dobVal.toString().trim();
+                if (rawDob && !rawDob.startsWith("0001")) {
+                    const dt = new Date(rawDob);
+                    if (!isNaN(dt.getTime()) && dt.getFullYear() >= 1900) {
+                        dobTime = dt.getTime();
+                    }
+                }
+            }
             const ageText = ageYears !== "" ? `${ageYears} yrs` : '-';
             const rawGender = (item.Gender || item.gender || item.Person?.Gender || item.person?.Gender || "").toString().trim().toUpperCase();
             const genderDisplay = (rawGender === "M" || rawGender === "MALE") ? "Male"
@@ -1336,6 +1492,8 @@ $(document).ready(function () {
                 computedPaymentStatus,
                 regNo,
                 participantName,
+                ageSortVal,
+                dobTime,
                 ageText,
                 genderDisplay,
                 phone,
@@ -1393,27 +1551,37 @@ $(document).ready(function () {
             const selectedCourseName = ($("#enroll_FilterCourse option:selected").text() || "Course").trim();
             const year = ($("#enroll_FilterYear").val() || "").toString().trim();
 
-            const rows = currentParticipantsFilteredList.map(item => {
-                const d = buildEnrollmentRowData(item);
-                const phoneEmail = (d.phone && d.phone !== "-")
-                    ? (d.email ? `${d.phone} / ${d.email}` : d.phone)
-                    : (d.email || "-");
-                const courseDisplay = (d.courseYear && d.courseYear !== "-")
-                    ? `${d.courseName} (${d.courseYear})`
-                    : d.courseName;
-                return {
-                    RegNo: d.regNo,
-                    ParticipantName: d.participantName,
-                    AgeGender: `${d.ageText} / ${d.genderDisplay}`,
-                    PhoneEmail: phoneEmail,
-                    Course: courseDisplay,
-                    Fee: d.totalCourseFee,
-                    Paid: d.totalPaid,
-                    Due: d.totalDue,
-                    IsCancelled: d.isCancelled,
-                    Status: d.normalizedStatus
-                };
-            });
+            const rows = currentParticipantsFilteredList
+                .map(item => buildEnrollmentRowData(item))
+                .sort((a, b) => {
+                    if (a.ageSortVal !== b.ageSortVal) {
+                        return a.ageSortVal - b.ageSortVal;
+                    }
+                    if (a.dobTime !== null && b.dobTime !== null && a.dobTime !== b.dobTime) {
+                        return b.dobTime - a.dobTime;
+                    }
+                    return (a.participantName || "").localeCompare(b.participantName || "");
+                })
+                .map(d => {
+                    const phoneEmail = (d.phone && d.phone !== "-")
+                        ? (d.email ? `${d.phone} / ${d.email}` : d.phone)
+                        : (d.email || "-");
+                    const courseDisplay = (d.courseYear && d.courseYear !== "-")
+                        ? `${d.courseName} (${d.courseYear})`
+                        : d.courseName;
+                    return {
+                        RegNo: d.regNo,
+                        ParticipantName: d.participantName,
+                        AgeGender: `${d.ageText} / ${d.genderDisplay}`,
+                        PhoneEmail: phoneEmail,
+                        Course: courseDisplay,
+                        Fee: d.totalCourseFee,
+                        Paid: d.totalPaid,
+                        Due: d.totalDue,
+                        IsCancelled: d.isCancelled,
+                        Status: d.normalizedStatus
+                    };
+                });
 
             const $btn = $(this);
             const origHtml = $btn.html();
@@ -1556,18 +1724,25 @@ $(document).ready(function () {
             if (dateFrom) url += `&dateFrom=${dateFrom}`;
             if (dateTo) url += `&dateTo=${dateTo}`;
 
-            $.ajax({
-                url: url,
-                type: "GET",
-                dataType: "json",
-                success: function (res) {
+            if (action_name === "participants" || action_name === "officials") {
+                fetchAllPaginated(url, function (list) {
                     hideLoader();
-                    const list = extractList(res);
-                    const totalRecords = res.TotalItem || res.TotalRecords || res.totalRecords || list.length;
-                    bindEnrollmentTable(list, page, totalRecords);
-                },
-                error: handleAjaxError
-            });
+                    bindEnrollmentTable(list, page, list.length);
+                }, handleAjaxError);
+            } else {
+                $.ajax({
+                    url: url,
+                    type: "GET",
+                    dataType: "json",
+                    success: function (res) {
+                        hideLoader();
+                        const list = extractList(res);
+                        const totalRecords = res.TotalItem || res.TotalRecords || res.totalRecords || list.length;
+                        bindEnrollmentTable(list, page, totalRecords);
+                    },
+                    error: handleAjaxError
+                });
+            }
         }
 
         function isOfficialCourseItem(item) {
@@ -4432,36 +4607,53 @@ $(document).ready(function () {
             return true;
         }
 
-        function renderSegmentTable(segments, enrollList, hasEnrollData) {
-            const regularSegs = (segments || []).filter(s => !isOfficialSegment(s.CourseName || s.courseName || s.Name || s.name || ''));
-            const segHtml = buildSegmentRowsHtml(regularSegs, enrollList, hasEnrollData, "No segment summary available.");
+        var currentOfficialPaid = 0;
+
+        function syncFinancialSummaryCard(totalCol, totalRef, totalExp, officialPaidVal) {
+            const offPaid = officialPaidVal !== undefined ? officialPaidVal : currentOfficialPaid;
+            const netInc = (parseFloat(totalCol) || 0) - (parseFloat(totalRef) || 0) - (parseFloat(totalExp) || 0) - (parseFloat(offPaid) || 0);
+            $("#rep_FinCollection").text(formatMoney(totalCol));
+            $("#rep_FinRefund").text(formatMoney(totalRef));
+            $("#rep_FinExpense").text(formatMoney(totalExp));
+            $("#rep_FinOfficialPaid").text(formatMoney(offPaid));
+            $("#rep_NetCourseIncome").text(formatMoney(netInc));
+        }
+
+        function renderSegmentTable(segments, enrollList, hasEnrollData, expenseList, courseId, useFilteredEnrollTotals) {
+            let regularSegs = (segments || []).filter(s => !isOfficialSegment(s.CourseName || s.courseName || s.Name || s.name || ''));
+            if (courseId) {
+                const targetCId = parseInt(courseId, 10);
+                regularSegs = regularSegs.filter(s => parseInt(s.CourseId || s.courseId || 0, 10) === targetCId);
+            }
+            const segHtml = buildSegmentRowsHtml(regularSegs, enrollList, hasEnrollData, "No segment summary available.", expenseList, !!useFilteredEnrollTotals);
             $("#rep_SegmentTable tbody").html(segHtml);
         }
 
-        function loadOfficialsForReport(year, courseId) {
-            let offQuery = "?pageSize=10000";
+        function loadOfficialsForReport(year, courseId, expenseList) {
+            if (courseId && parseInt(courseId, 10) !== 5) {
+                reportAllOfficials = [];
+                $("#rep_OfficialsSection").hide();
+                return;
+            }
+
+            let offQuery = "?pageNumber=1&pageSize=10000";
             if (year) offQuery += `&year=${year}`;
             if (courseId) offQuery += `&courseId=${courseId}`;
 
             const filterGender = ($("#report_FilterGender").val() || "").toString().trim().toUpperCase();
             const filterFoodHabit = ($("#report_FilterFoodHabit").val() || "").toString().trim().toUpperCase();
 
-            $.ajax({
-                url: _BaseURL + "/CourseManagement/GetAllCourseOfficial" + offQuery,
-                type: "GET",
-                dataType: "json",
-                success: function (res) {
-                    let list = extractList(res) || [];
-                    list = list.filter(item => {
-                        const cId = parseInt(item.CourseId || item.Course?.CourseId || item.CourseBatch?.CourseId || 0);
-                        const cName = (item.CourseName || item.courseName || item.Name || item.name || item.Course?.CourseName || '').toString().toUpperCase();
-                        const isOff = cId === 5 || cName.includes("OFFICIAL") || cName.includes("OFFICAL");
-                        return isOff && matchesReportDemographicFilter(item, filterGender, filterFoodHabit);
-                    });
-                    reportAllOfficials = list;
-                    renderOfficialsTable(list, "#rep_OfficialsTable tbody", "#rep_OfficialsSection");
-                },
-                error: function () { $("#rep_OfficialsSection").hide(); }
+            fetchAllPaginated(_BaseURL + "/CourseManagement/GetAllCourseOfficial" + offQuery, function (rawList) {
+                let list = (rawList || []).filter(item => {
+                    const cId = parseInt(item.CourseId || item.Course?.CourseId || item.CourseBatch?.CourseId || 0);
+                    const cName = (item.CourseName || item.courseName || item.Name || item.name || item.Course?.CourseName || '').toString().toUpperCase();
+                    const isOff = cId === 5 || cName.includes("OFFICIAL") || cName.includes("OFFICAL");
+                    return isOff && matchesReportDemographicFilter(item, filterGender, filterFoodHabit);
+                });
+                reportAllOfficials = list;
+                renderOfficialsTable(list, "#rep_OfficialsTable tbody", "#rep_OfficialsSection", expenseList);
+            }, function () {
+                $("#rep_OfficialsSection").hide();
             });
         }
 
@@ -4535,30 +4727,47 @@ $(document).ready(function () {
 
             const query = queryParams.length > 0 ? "?" + queryParams.join("&") : "";
 
-            let enrollQuery = "?pageSize=5000";
+            const selectedCourseName = courseId ? ($("#report_FilterCourse option:selected").text() || "").trim() : "";
+            const hasDemoFilter = !!(filterGender || filterFoodHabit);
+            const hasSegFilter = !!(filterGender || filterFoodHabit || dateFrom || dateTo);
+
+            let enrollQuery = "?pageNumber=1&pageSize=10000";
             if (year) enrollQuery += `&year=${year}`;
             if (courseId) enrollQuery += `&courseId=${courseId}`;
 
-            $.ajax({
-                url: _BaseURL + "/CourseManagement/GetAllEnrollment" + enrollQuery,
-                type: "GET",
-                dataType: "json",
-                success: function (enrollRes) {
-                    const rawEnrollList = extractList(enrollRes) || [];
-                    const hasRawEnrollments = rawEnrollList.length > 0 || !!filterGender || !!filterFoodHabit;
+            fetchAllPaginated(_BaseURL + "/CourseManagement/GetAllEnrollment" + enrollQuery, function (rawEnrollList) {
+                const hasRawEnrollments = rawEnrollList.length > 0 || !!filterGender || !!filterFoodHabit;
 
-                    const reportEnrollList = rawEnrollList.filter(item => {
-                        if (courseId && parseInt(item.CourseId || item.Course?.CourseId || item.CourseBatch?.CourseId || 0) !== parseInt(courseId)) return false;
-                        if (year) {
-                            const itemYear = parseInt(item.CourseYear || item.Year || item.BatchYear || 0);
-                            if (itemYear > 0 && itemYear !== parseInt(year)) return false;
-                        }
-                        if (dateFrom && item.RegistrationDate && item.RegistrationDate.substring(0, 10) < dateFrom) return false;
-                        if (dateTo && item.RegistrationDate && item.RegistrationDate.substring(0, 10) > dateTo) return false;
-                        return matchesReportDemographicFilter(item, filterGender, filterFoodHabit);
-                    });
+                const reportEnrollList = rawEnrollList.filter(item => {
+                    if (courseId && parseInt(item.CourseId || item.Course?.CourseId || item.CourseBatch?.CourseId || 0) !== parseInt(courseId)) return false;
+                    if (year) {
+                        const itemYear = parseInt(item.CourseYear || item.Year || item.BatchYear || 0);
+                        if (itemYear > 0 && itemYear !== parseInt(year)) return false;
+                    }
+                    if (dateFrom && item.RegistrationDate && item.RegistrationDate.substring(0, 10) < dateFrom) return false;
+                    if (dateTo && item.RegistrationDate && item.RegistrationDate.substring(0, 10) > dateTo) return false;
+                    return matchesReportDemographicFilter(item, filterGender, filterFoodHabit);
+                });
 
-                    currentReportEnrollList = reportEnrollList;
+                currentReportEnrollList = reportEnrollList;
+
+                // Fetch all expenses once for Financial Card, Segment Breakdown, Officials Breakdown & Receiver Summary
+                $.ajax({
+                    url: _BaseURL + "/CourseManagement/GetAllCourseExpense?pageNumber=1&pageSize=10000",
+                    type: "GET",
+                    dataType: "json",
+                    success: function (expRes) {
+                        proceedReportsWithExpenses(extractList(expRes) || []);
+                    },
+                    error: function () {
+                        proceedReportsWithExpenses([]);
+                    }
+                });
+
+                function proceedReportsWithExpenses(rawExpenses) {
+                    const expenseListForYearDate = filterExpensesByCriteria(rawExpenses, null, "", year, dateFrom, dateTo);
+                    const filteredExpenses = filterExpensesByCriteria(rawExpenses, courseId, selectedCourseName, year, dateFrom, dateTo);
+                    reportAllExpenses = filteredExpenses;
 
                     // 1. Overall Financial Report & Summary
                     $.ajax({
@@ -4610,13 +4819,11 @@ $(document).ready(function () {
 
                             const finCollection = s.TotalCollection ?? s.totalCollection ?? s.TotalCollected ?? s.totalCollected ?? s.TotalPaid ?? s.totalPaid ?? 0;
                             const finRefund = s.TotalRefund ?? s.totalRefund ?? 0;
-                            const finExpense = s.TotalExpense ?? s.totalExpense ?? 0;
+                            const finExpense = filteredExpenses.length > 0 || courseId || dateFrom || dateTo
+                                ? filteredExpenses.reduce((sum, ex) => sum + (parseFloat(ex.Amount ?? ex.amount ?? 0) || 0), 0)
+                                : (s.TotalExpense ?? s.totalExpense ?? 0);
                             const finOfficialPaid = s.TotalOfficialPaid ?? s.totalOfficialPaid ?? s.OfficialPaid ?? 0;
-                            
-                            let netIncome = s.NetCourseIncome ?? s.netCourseIncome ?? s.NetIncome ?? s.netIncome;
-                            if (netIncome === undefined || netIncome === null || isNaN(netIncome)) {
-                                netIncome = finCollection - finRefund - finExpense - finOfficialPaid;
-                            }
+                            currentOfficialPaid = parseFloat(finOfficialPaid) || 0;
 
                             $("#rep_RegTotal").text(regTotal);
                             $("#rep_RegConfirmed").text(regConfirmed);
@@ -4630,16 +4837,12 @@ $(document).ready(function () {
                             $("#rep_RegVeg").text(countVeg);
                             $("#rep_RegNonVeg").text(countNonVeg);
 
-                            $("#rep_FinCollection").text(formatMoney(finCollection));
-                            $("#rep_FinRefund").text(formatMoney(finRefund));
-                            $("#rep_FinExpense").text(formatMoney(finExpense));
-                            $("#rep_FinOfficialPaid").text(formatMoney(finOfficialPaid));
-                            $("#rep_NetCourseIncome").text(formatMoney(netIncome));
+                            syncFinancialSummaryCard(finCollection, finRefund, finExpense, currentOfficialPaid);
 
                             // Segment-Wise Table
                             const segments = extractList(r.SegmentSummaries || r.segmentSummaries || r.segments);
                             if (segments.length > 0) {
-                                renderSegmentTable(segments, reportEnrollList, hasRawEnrollments);
+                                renderSegmentTable(segments, reportEnrollList, hasRawEnrollments, expenseListForYearDate, courseId, hasSegFilter);
                             } else {
                                 let segQuery = "";
                                 let segParams = [];
@@ -4654,10 +4857,10 @@ $(document).ready(function () {
                                     dataType: "json",
                                     success: function (segRes) {
                                         const segList = extractList(segRes);
-                                        renderSegmentTable(segList, reportEnrollList, hasRawEnrollments);
+                                        renderSegmentTable(segList, reportEnrollList, hasRawEnrollments, expenseListForYearDate, courseId, hasSegFilter);
                                     },
                                     error: function () {
-                                        renderSegmentTable([], reportEnrollList, hasRawEnrollments);
+                                        renderSegmentTable([], reportEnrollList, hasRawEnrollments, expenseListForYearDate, courseId, hasSegFilter);
                                     }
                                 });
                             }
@@ -4689,19 +4892,18 @@ $(document).ready(function () {
                             }
                         }
                     });
-                },
-                error: function () {
-                    hideLoader();
-                    renderSegmentTable([], [], false);
-                    renderYearTable([], [], false);
+
+                    // 3. Officials Summary
+                    loadOfficialsForReport(year, courseId, expenseListForYearDate);
+
+                    // 4. Payment Receiver Summary (and synchronize Financial Summary Card)
+                    loadPaymentReceiverSummary(year, courseId, dateFrom, dateTo, filteredExpenses, reportEnrollList, hasDemoFilter);
                 }
+            }, function () {
+                hideLoader();
+                renderSegmentTable([], [], false, [], courseId, false);
+                renderYearTable([], [], false);
             });
-
-            // 3. Officials Summary
-            loadOfficialsForReport(year, courseId);
-
-            // 4. Payment Receiver Summary
-            loadPaymentReceiverSummary(year, courseId, dateFrom, dateTo);
         }
 
         function getPaymentReceiverInfo(item) {
@@ -4727,7 +4929,7 @@ $(document).ready(function () {
             return { id: id, name: displayName, icon: icon };
         }
 
-        function loadPaymentReceiverSummary(year, courseId, dateFrom, dateTo) {
+        function loadPaymentReceiverSummary(year, courseId, dateFrom, dateTo, prefilteredExpenses, enrollList, hasDemoFilter) {
             let payParams = ["pageNumber=1", "pageSize=10000"];
             if (courseId) payParams.push(`courseId=${courseId}`);
             if (year) payParams.push(`year=${year}`);
@@ -4737,63 +4939,66 @@ $(document).ready(function () {
             $("#rep_ReceiverTable tbody").html('<tr><td colspan="7" class="text-center py-4 text-muted"><i class="fa fa-spinner fa-spin me-2"></i> Loading receiver summary...</td></tr>');
             $("#rep_ReceiverTableFoot").empty();
 
-            $.ajax({
-                url: _BaseURL + "/CourseManagement/GetAllPayment?" + payParams.join("&"),
-                type: "GET",
-                dataType: "json",
-                success: function (res) {
-                    const rawList = extractList(res);
-                    // Filter out zero or negative payments
-                    reportAllPayments = (rawList || []).filter(item => {
-                        const amt = item.Amount !== undefined && item.Amount !== null ? parseFloat(item.Amount) : (item.PaymentAmount !== undefined ? parseFloat(item.PaymentAmount) : 0);
-                        return amt > 0;
+            fetchAllPaginated(_BaseURL + "/CourseManagement/GetAllPayment?" + payParams.join("&"), function (rawList) {
+                let positivePayments = (rawList || []).filter(item => {
+                    const amt = item.Amount !== undefined && item.Amount !== null ? parseFloat(item.Amount) : (item.PaymentAmount !== undefined ? parseFloat(item.PaymentAmount) : 0);
+                    return amt > 0;
+                });
+
+                if (hasDemoFilter && Array.isArray(enrollList)) {
+                    const allowedIds = new Set(enrollList.map(e => String(e.CourseEnrollmentId || e.EnrollmentId || "")).filter(Boolean));
+                    positivePayments = positivePayments.filter(p => {
+                        const eId = String(p.EnrollmentId || p.CourseEnrollmentId || "");
+                        return eId && allowedIds.has(eId);
                     });
+                }
 
-                    // Fetch refund records
-                    let refUrl = _BaseURL + "/CourseManagement/GetAllRefund?pageNumber=1&pageSize=10000";
-                    if (courseId) refUrl += `&courseId=${courseId}`;
-                    if (year) refUrl += `&year=${year}`;
+                reportAllPayments = positivePayments;
 
+                // Fetch refund records
+                let refUrl = _BaseURL + "/CourseManagement/GetAllRefund?pageNumber=1&pageSize=10000";
+                if (courseId) refUrl += `&courseId=${courseId}`;
+                if (year) refUrl += `&year=${year}`;
+
+                $.ajax({
+                    url: refUrl,
+                    type: "GET",
+                    dataType: "json",
+                    success: function (refRes) {
+                        reportAllRefunds = extractList(refRes) || [];
+                        finishWithExpenses();
+                    },
+                    error: function () {
+                        reportAllRefunds = [];
+                        finishWithExpenses();
+                    }
+                });
+
+                function finishWithExpenses() {
+                    if (Array.isArray(prefilteredExpenses)) {
+                        reportAllExpenses = prefilteredExpenses;
+                        renderReceiverSummary();
+                        return;
+                    }
                     let expUrl = _BaseURL + "/CourseManagement/GetAllCourseExpense?pageNumber=1&pageSize=10000";
-                    if (courseId) expUrl += `&courseId=${courseId}`;
-                    if (year) expUrl += `&year=${year}`;
-                    if (dateFrom) expUrl += `&dateFrom=${dateFrom}`;
-                    if (dateTo) expUrl += `&dateTo=${dateTo}`;
-
                     $.ajax({
-                        url: refUrl,
+                        url: expUrl,
                         type: "GET",
                         dataType: "json",
-                        success: function (refRes) {
-                            reportAllRefunds = extractList(refRes) || [];
-                            fetchExpensesAndRender(expUrl);
+                        success: function (expRes) {
+                            const selectedCourseName = courseId ? ($("#report_FilterCourse option:selected").text() || "").trim() : "";
+                            reportAllExpenses = filterExpensesByCriteria(extractList(expRes) || [], courseId, selectedCourseName, year, dateFrom, dateTo);
+                            renderReceiverSummary();
                         },
                         error: function () {
-                            reportAllRefunds = [];
-                            fetchExpensesAndRender(expUrl);
+                            reportAllExpenses = [];
+                            renderReceiverSummary();
                         }
                     });
-
-                    function fetchExpensesAndRender(url) {
-                        $.ajax({
-                            url: url,
-                            type: "GET",
-                            dataType: "json",
-                            success: function (expRes) {
-                                reportAllExpenses = extractList(expRes) || [];
-                                renderReceiverSummary();
-                            },
-                            error: function () {
-                                reportAllExpenses = [];
-                                renderReceiverSummary();
-                            }
-                        });
-                    }
-                },
-                error: function () {
-                    $("#rep_ReceiverTable tbody").html('<tr><td colspan="7" class="text-center py-4 text-danger"><i class="fa fa-exclamation-triangle me-1"></i> Failed to load receiver summary data.</td></tr>');
-                    $("#rep_ReceiverTableFoot").empty();
                 }
+            }, function () {
+                $("#rep_ReceiverTable tbody").html('<tr><td colspan="7" class="text-center py-4 text-danger"><i class="fa fa-exclamation-triangle me-1"></i> Failed to load receiver summary data.</td></tr>');
+                $("#rep_ReceiverTableFoot").empty();
             });
         }
 
@@ -4949,6 +5154,9 @@ $(document).ready(function () {
             });
 
             const totalInHandAll = totalCollectedAll - totalRefundAll - totalExpenseAll;
+
+            // Keep top Financial & Net Income Formula card 100% synchronized with full payments/refunds/expenses
+            syncFinancialSummaryCard(totalCollectedAll, totalRefundAll, totalExpenseAll, currentOfficialPaid);
 
             // 5. Update KPI Cards with In-Hand Amounts & Complete Breakdown
             $("#rep_CardTotalAmt").text(formatMoney(totalInHandAll));
@@ -5195,6 +5403,46 @@ $(document).ready(function () {
                         <div class="receiver-kpi-header">
                             <span class="receiver-kpi-title" style="color: ${theme.text};">
                                 <i class="fa ${icon} me-1"></i> ${escapeHtml(aName)} (In-Hand)
+                            </span>
+                            <span class="receiver-kpi-badge font-monospace">${g.count} txns</span>
+                        </div>
+                        <div class="receiver-kpi-amount" style="color: ${cardAmtColor};">
+                            ${formatMoney(g.inHand)}
+                        </div>
+                        <div class="receiver-kpi-breakdown">
+                            <div class="receiver-kpi-stat-item">
+                                <span class="receiver-kpi-stat-label">Collected</span>
+                                <span class="receiver-kpi-stat-value text-success">${formatMoney(g.total)}</span>
+                            </div>
+                            <div class="receiver-kpi-stat-item">
+                                <span class="receiver-kpi-stat-label">Refund</span>
+                                <span class="receiver-kpi-stat-value text-danger">${formatMoney(g.refund)}</span>
+                            </div>
+                            <div class="receiver-kpi-stat-item">
+                                <span class="receiver-kpi-stat-label">Expense</span>
+                                <span class="receiver-kpi-stat-value text-secondary">${formatMoney(g.expense)}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                $container.append(cardHtml);
+                idx++;
+            });
+
+            // 3. Render extra cards for any active non-accountant / unassigned receivers so totals match 100%
+            Object.keys(groupMap).forEach(key => {
+                const isKnownAcc = accountantsList.some(a => String(a.courseAccountantId ?? a.CourseAccountantId ?? a.id ?? "").trim() === key);
+                if (isKnownAcc) return;
+                const g = groupMap[key];
+                if (g.count <= 0 && g.refund <= 0 && g.expense <= 0) return;
+
+                const theme = palette[idx % palette.length];
+                const cardAmtColor = g.inHand >= 0 ? theme.text : "#ef4444";
+                const cardHtml = `
+                    <div class="receiver-kpi-card" style="--kpi-border: ${theme.border};">
+                        <div class="receiver-kpi-header">
+                            <span class="receiver-kpi-title" style="color: ${theme.text};">
+                                <i class="fa ${g.icon || theme.icon} me-1"></i> ${escapeHtml(g.name)} (In-Hand)
                             </span>
                             <span class="receiver-kpi-badge font-monospace">${g.count} txns</span>
                         </div>
