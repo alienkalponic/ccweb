@@ -258,9 +258,9 @@ $(document).ready(function () {
                 }
             }
 
-            const expense = hasExpenseOverride ? sumExpenseForCourse(expenseList, cId, cName) : (seg.TotalExpense ?? seg.totalExpense ?? 0);
+            const expense = seg.TotalExpense ?? seg.totalExpense ?? 0;
             const officialPaid = seg.TotalOfficialPaid ?? seg.totalOfficialPaid ?? seg.OfficialPaid ?? 0;
-            let netInc = (hasExpenseOverride || useFilteredEnrollTotals)
+            let netInc = useFilteredEnrollTotals
                 ? (collected - refund - expense - officialPaid)
                 : (seg.NetIncome ?? seg.netIncome ?? seg.NetCollection ?? seg.netCollection ?? seg.NetCourseIncome ?? seg.netCourseIncome);
             if (netInc === undefined || netInc === null || isNaN(netInc)) {
@@ -360,13 +360,9 @@ $(document).ready(function () {
             return;
         }
 
-        const hasExpenseOverride = Array.isArray(expenseList);
         let html = '';
         keys.forEach(k => {
             const g = groups[k];
-            if (hasExpenseOverride) {
-                g.totalExpense = sumExpenseForCourse(expenseList, g.courseId, g.courseName);
-            }
             const netInc = g.totalCollected - g.totalRefund - g.totalExpense - g.totalOfficialPaid;
             html += `
                 <tr>
@@ -961,14 +957,14 @@ $(document).ready(function () {
                                 return !cName.toUpperCase().includes('OFFICIAL') && !cName.toUpperCase().includes('OFFICAL');
                             });
 
-                            const html = buildSegmentRowsHtml(regularList, enrollList, enrollList.length > 0, "No segment data recorded yet.", expenseList, false);
+                            const html = buildSegmentRowsHtml(regularList, enrollList, enrollList.length > 0, "No segment data recorded yet.", null, false);
                             $("#dash_SegmentTable tbody").html(html);
                         }
                     });
 
                     // 3. Load Officials from CourseOfficial table
                     fetchAllPaginated(_BaseURL + "/CourseManagement/GetAllCourseOfficial?pageNumber=1&pageSize=10000", function (offList) {
-                        renderOfficialsTable(offList, "#dash_OfficialsTable tbody", "#dash_OfficialsSection", expenseList);
+                        renderOfficialsTable(offList, "#dash_OfficialsTable tbody", "#dash_OfficialsSection", null);
                     }, function () {
                         $("#dash_OfficialsSection").hide();
                     });
@@ -4625,7 +4621,7 @@ $(document).ready(function () {
                 const targetCId = parseInt(courseId, 10);
                 regularSegs = regularSegs.filter(s => parseInt(s.CourseId || s.courseId || 0, 10) === targetCId);
             }
-            const segHtml = buildSegmentRowsHtml(regularSegs, enrollList, hasEnrollData, "No segment summary available.", expenseList, !!useFilteredEnrollTotals);
+            const segHtml = buildSegmentRowsHtml(regularSegs, enrollList, hasEnrollData, "No segment summary available.", null, !!useFilteredEnrollTotals);
             $("#rep_SegmentTable tbody").html(segHtml);
         }
 
@@ -4651,7 +4647,7 @@ $(document).ready(function () {
                     return isOff && matchesReportDemographicFilter(item, filterGender, filterFoodHabit);
                 });
                 reportAllOfficials = list;
-                renderOfficialsTable(list, "#rep_OfficialsTable tbody", "#rep_OfficialsSection", expenseList);
+                renderOfficialsTable(list, "#rep_OfficialsTable tbody", "#rep_OfficialsSection", null);
             }, function () {
                 $("#rep_OfficialsSection").hide();
             });

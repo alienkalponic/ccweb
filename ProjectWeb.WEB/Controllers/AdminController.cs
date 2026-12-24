@@ -645,16 +645,25 @@ namespace ProjectWeb.WEB.Controllers
         public async Task<IActionResult> UpdateAchievementDetails(MultipleModel mmm)
         {
             _logger.LogInformation("[UpdateAchievementDetails] Action hit. DTO null={IsNull}",
-                mmm.AchievementDetailsUpdateDto == null);
+                mmm?.AchievementDetailsUpdateDto == null);
 
-            if (mmm.AchievementDetailsUpdateDto != null && !mmm.AchievementDetailsUpdateDto.IsActive.HasValue)
+            if (mmm?.AchievementDetailsUpdateDto == null)
+            {
+                return Content(JsonConvert.SerializeObject(new APIResponse
+                {
+                    Success = false,
+                    Response = "Invalid achievement details payload."
+                }), "application/json");
+            }
+
+            if (!mmm.AchievementDetailsUpdateDto.IsActive.HasValue)
             {
                 mmm.AchievementDetailsUpdateDto.IsActive = true;
             }
 
             APIResponse response = await _unitOfWork
                 .ContentManagement
-                .AchievementDetailsUpdate<APIResponse>(mmm.AchievementDetailsUpdateDto!);
+                .AchievementDetailsUpdate<APIResponse>(mmm.AchievementDetailsUpdateDto);
 
             _logger.LogInformation("[UpdateAchievementDetails] Response Success={S} Status={Code}",
                 response?.Success, response?.StatusCode);
